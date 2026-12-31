@@ -3258,7 +3258,7 @@ const ospita=async()=>{
  /* apre la partita anche a chi è lontano */
  const accendi=async()=>{if(acceso)return;acceso=true;lonErr=false;const c=load('lupus-codice',null);codice=c&&Date.now()-c.q<864e5?c.c:'';if(!window.__lon)try{await new Promise((ok,no)=>{const x=document.createElement('script');x.src='lontano.js';x.onload=()=>{window.__lon=1;ok()};x.onerror=no;document.head.append(x)})}catch{acceso=false;lonErr=true;return ridis()}codice=codice||LONTANO.nuovo();store('lupus-codice',{q:Date.now(),c:codice});
   try{lon=await LONTANO.ospita(codice,(...a)=>window.__rete.evento(...a),()=>ridis())}catch{acceso=false;lonErr=true}ridis()};
- const LINKWEB='https://lupusborgo.pages.dev/ospite?v=138';
+ const LINKWEB='https://lupusborgo.pages.dev/ospite?v=139';
  const linkOspite=()=>LINKWEB+'&c='+codice;
  const invitoTesto=()=>`Vieni a giocare a Lupus al Borgo!\n\nTocca il link e poi «Entra al borgo»: si apre nel browser, senza scaricare nessuna app (Android e iPhone).\n${linkOspite()}\n\nOppure apri ${LINKWEB} e scrivi il codice: ${LONTANO.bello(codice)}`;
  const riqLon=()=>codice?`<h3>Invita gli altri</h3><p><b>Più semplice:</b> tocca «Condividi invito». Oppure fai <b>inquadrare il QR</b> con la fotocamera: si apre il gioco nel <b>browser</b>, senza scaricare l'app.</p>${qr(linkOspite())}<p class="cod">${LONTANO.bello(codice)}</p><p>Codice da dettare a chi scrive l'indirizzo a mano.</p><p>${lonErr?'<b>Collegamento non riuscito.</b> Controlla internet di questo telefono.':lon?.vivo?'Entrano coi dati mobili, anche seduti qui vicino. Serve solo internet.':'<b>Mi collego a internet…</b>'}${lonErr?btn('Riprova a collegarmi','lontano','r'):''}</p>`:'<h3>Un momento…</h3>';

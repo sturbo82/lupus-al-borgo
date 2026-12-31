@@ -3064,7 +3064,7 @@ const opz=()=>M?.T.opz||{voce:!muto&&V?.voce!==false,mus:muto?'no':V?.mus||'si',
 /* la serenata riprende da dove era rimasta quando si cambia pagina */
 const dove=()=>{try{return +sessionStorage.getItem('serenata')||0}catch{return 0}};setInterval(()=>{const a=mu.musica_home;if(a&&!a.paused)try{sessionStorage.setItem('serenata',a.currentTime)}catch{}},500);
 const musica=()=>{const S=M?{f:M.T.fase,p:M.T.pausa,n:M.T.notte,g:M.T.giornata,w:M.T.win,s:M.T.sera,t:M.T.vicini?1-M.T.gi.filter(q=>q.v).length/M.T.vicini:0}:LON&&V?{f:V.fase,p:V.pausa,n:V.notte,g:V.giornata,w:V.win,s:V.sera,t:V.tesa}:null,f=S?.f,v=S?.n%2?'':'2',buio=['notte','attacco'].includes(f),vuoi={};
- if((OSP||LON)&&(S||!V)&&['sala','carte',undefined].includes(f)&&opz().mus!='no'&&!document.hidden)vuoi.musica_home=.112*(opz().mus=='bassa'?.42:1)*(parlando?.06:1);else if(S&&!S.p&&opz().mus!='no'){const b=opz().mus=='bassa'?.42:1,z=parlando?.06:1;if(f=='fine')vuoi['am_'+(S.w=='umano'?'festa':S.w=='lupo'?'notte':'sole')]=.126*b*z;else{vuoi['musica_'+(buio?MUSICA[S.s]||'notte':['voto','difesa','scelta'].includes(f)?'voto':mattina(S.g,S.n))]=.07*b*z;vuoi['am_'+(buio?BUIO[S.s]||'notte':SUONO[S.g]||'sole')]=.14*b*(parlando?.06:1);if(S.t>.3&&(buio||['voto','difesa','scelta','rogo'].includes(f)))vuoi.am_cuore=Math.min(.5,S.t)*b*(parlando?.04:.245)}} /* 6.6: base bassa sempre, ducking forte sotto voce (voce=1) */
+ if((OSP||LON)&&(S||!V)&&['sala','carte',undefined].includes(f)&&opz().mus!='no'&&!document.hidden)vuoi.musica_home=.112*(opz().mus=='bassa'?.42:1)*(parlando?.06:1)*(window.__micParla?.15:1);else if(S&&!S.p&&opz().mus!='no'){const b=(opz().mus=='bassa'?.42:1)*(window.__micParla?.15:1),z=parlando?.06:1;if(f=='fine')vuoi['am_'+(S.w=='umano'?'festa':S.w=='lupo'?'notte':'sole')]=.126*b*z;else{vuoi['musica_'+(buio?MUSICA[S.s]||'notte':['voto','difesa','scelta'].includes(f)?'voto':mattina(S.g,S.n))]=.07*b*z;vuoi['am_'+(buio?BUIO[S.s]||'notte':SUONO[S.g]||'sole')]=.14*b*(parlando?.06:1);if(S.t>.3&&(buio||['voto','difesa','scelta','rogo'].includes(f)))vuoi.am_cuore=Math.min(.5,S.t)*b*(parlando?.04:.245)}} /* 6.6: base bassa sempre, ducking forte sotto voce (voce=1) */
  for(const k in vuoi)if(!mu[k]){mu[k]=new Audio();mu[k].loop=true;mu[k].volume=0;audioURL(k).then(u=>{mu[k].src=u;if(k=='musica_home')mu[k].currentTime=dove();musica()})}for(const k in mu){mu[k].meta=vuoi[k]||0;const vel=S?.t?1+(k=='am_cuore'?.7:.09)*S.t:1;if(k[1]=='u'||k=='am_cuore')if(Math.abs(mu[k].playbackRate-vel)>.01)mu[k].playbackRate=vel;if(vuoi[k]){if(mu[k].paused&&!mu[k].volume&&k[1]=='u'&&k!='musica_home'&&mu[k].duration>60)mu[k].currentTime=((S?.n||1)*37+(S?.g?S.g.length*13:0))%(mu[k].duration-50); /* 9.2 stesso punto musica tutti */mu[k].play().catch(()=>{})}}};
 setInterval(()=>{for(const k in mu){const m=mu[k],d=m.meta-m.volume;m.volume=Math.max(0,Math.min(1,Math.abs(d)<.01?m.meta:m.volume+d*(d<0?.55:.18)));if(!m.volume&&!m.meta&&!m.paused)m.pause()}},80);
 let M=null,sala=()=>{};
@@ -3076,28 +3076,51 @@ setTimeout(()=>musica(),150);document.addEventListener('pointerdown',()=>musica(
 /* --- 9.2 microfono discussione a distanza (WebRTC mesh, segnalazione via host).
    Muto automatico di notte: traccia spenta e ascolto spento fuori discussione. --- */
 const peerDi=id=>{let h=5381;for(const c of String(id))h=((h*33)^c.charCodeAt(0))>>>0;return h.toString(16)};
-const MIC={on:false,stream:null,pcs:{},aud:{},btn:null};
+const MIC={on:false,stream:null,tx:null,ctx:null,timer:null,rx:{},pcs:{},aud:{},btn:null};
 const micFase=()=>!!V&&['sala','parla','difesa','scelta','voto','rogo','fine'].includes(V.fase)&&!V.pausa;
 const micDistanza=()=>OSP?LONT&&!VICINI:!!(LON&&V?.dist); /* 9.3 microfono SOLO a distanza: in ognuno col suo non esiste */
-const micSpegni=()=>{MIC.on=false;MIC.stream?.getTracks().forEach(t=>t.stop());MIC.stream=null;for(const k in MIC.pcs){MIC.pcs[k].close();delete MIC.pcs[k]}};
-const micApplica=()=>{if(!micDistanza()&&MIC.on)micSpegni();const ok=MIC.on&&micFase()&&micDistanza();MIC.stream?.getAudioTracks().forEach(t=>t.enabled=ok);for(const k in MIC.aud)MIC.aud[k].muted=!micFase()||!micDistanza();
+const micSpegni=()=>{MIC.on=false;window.__micParla=false;clearInterval(MIC.timer);MIC.timer=null;for(const k in MIC.rx){clearInterval(MIC.rx[k].timer);try{MIC.rx[k].src.disconnect()}catch{}delete MIC.rx[k]}for(const k in MIC.aud){MIC.aud[k].srcObject=null;delete MIC.aud[k]}MIC.ctx?.close().catch(()=>{});MIC.ctx=null;MIC.stream?.getTracks().forEach(t=>t.stop());MIC.tx?.getTracks().forEach(t=>t.stop());MIC.stream=MIC.tx=null;for(const k in MIC.pcs){MIC.pcs[k].close();delete MIC.pcs[k]}};
+const micApplica=()=>{if(!micDistanza()&&MIC.on)micSpegni();const ok=MIC.on&&micFase()&&micDistanza();window.__micParla=ok;(MIC.tx||MIC.stream)?.getAudioTracks().forEach(t=>t.enabled=ok);for(const k in MIC.aud)MIC.aud[k].muted=!micFase()||!micDistanza();musica();
  if(MIC.btn){MIC.btn.style.display=micDistanza()?'':'none';MIC.btn.textContent=!MIC.on?'🎤 Microfono spento — tocca per parlare':micFase()?'🎙️ Microfono acceso':'🔇 Muto di notte'}};
 const micSegnale=(to,d)=>{if(LON)manda({a:'rtc',to,...d});else if(window.__rtcHost)window.__rtcHost(to,d)};
 const micPC=peer=>{if(MIC.pcs[peer])return MIC.pcs[peer];
  const pc=MIC.pcs[peer]=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
- MIC.stream?.getTracks().forEach(t=>pc.addTrack(t,MIC.stream));
+ const tx=MIC.tx||MIC.stream;tx?.getTracks().forEach(t=>pc.addTrack(t,tx));
  pc.onicecandidate=e=>{if(e.candidate)micSegnale(peer,{ice:e.candidate.toJSON()})};
- pc.ontrack=e=>{let a=MIC.aud[peer];if(!a){a=MIC.aud[peer]=new Audio();a.autoplay=true} a.srcObject=e.streams[0];a.muted=!micFase();a.play().catch(()=>{})};
+ pc.ontrack=e=>micRicevi(peer,e.streams[0]);
  pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState)){pc.close();delete MIC.pcs[peer]}};
  return pc};
+/* 9.4 in ricezione solo voci: cancello anche sulle voci degli altri, la loro musica/sottofondo non passa */
+const micRicevi=(peer,stream)=>{const ctx=MIC.ctx;
+ if(!ctx){let a=MIC.aud[peer];if(!a){a=MIC.aud[peer]=new Audio();a.autoplay=true}a.srcObject=stream;a.muted=!micFase()||!micDistanza();a.play().catch(()=>{});return}
+ if(MIC.rx[peer]){clearInterval(MIC.rx[peer].timer);try{MIC.rx[peer].src.disconnect()}catch{}}
+ let a=MIC.aud[peer];if(!a){a=MIC.aud[peer]=new Audio();a.autoplay=true}a.srcObject=stream;a.muted=true;a.play().catch(()=>{}); /* tiene vivo il flusso WebRTC, suono solo dal cancello */
+ const src=ctx.createMediaStreamSource(stream),an=ctx.createAnalyser();an.fftSize=512;
+ const gate=ctx.createGain();gate.gain.value=0;src.connect(an);src.connect(gate);gate.connect(ctx.destination);
+ const buf=new Float32Array(an.fftSize);let fino=0;
+ const timer=setInterval(()=>{an.getFloatTimeDomainData(buf);let q=0;for(const x of buf)q+=x*x;const rms=Math.sqrt(q/buf.length),ora=performance.now();
+  if(rms>0.015)fino=ora+380;
+  const apri=ora<fino&&micFase()&&micDistanza();gate.gain.setTargetAtTime(apri?1:0,ctx.currentTime,apri?0.012:0.05)},40);
+ MIC.rx[peer]={src,timer}};
 const micCollega=async()=>{if(!MIC.on||!V||!micDistanza())return;const mio=peerDi(io.t);
  for(const g of V.gi){if(!g.p||g.p==mio||g.bot||MIC.pcs[g.p])continue;
   const pc=micPC(g.p);if(mio<g.p){const o=await pc.createOffer();await pc.setLocalDescription(o);micSegnale(g.p,{sdp:pc.localDescription.toJSON()})}}};
 const rtcIn=async(from,d)=>{if(!MIC.on||!micDistanza())return;const pc=micPC(from);
  try{if(d.sdp){await pc.setRemoteDescription(d.sdp);if(d.sdp.type=='offer'){const a=await pc.createAnswer();await pc.setLocalDescription(a);micSegnale(from,{sdp:pc.localDescription.toJSON()})}}
  else if(d.ice)await pc.addIceCandidate(d.ice)}catch{}};
+/* 9.4 trasmette SOLO la voce: passa-alto + cancello che si apre solo quando parli vicino al telefono.
+   Musica/narrazione dell'app dall'altoparlante restano fuori (in piu' echo cancellation e musica abbassata). */
+const micSoloVoce=raw=>{try{const ctx=MIC.ctx=new (window.AudioContext||window.webkitAudioContext)();
+ const src=ctx.createMediaStreamSource(raw),hp=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=140;
+ const an=ctx.createAnalyser();an.fftSize=512;const gate=ctx.createGain();gate.gain.value=0;const dest=ctx.createMediaStreamDestination();
+ src.connect(hp);hp.connect(an);hp.connect(gate);gate.connect(dest);
+ const buf=new Float32Array(an.fftSize);let fino=0;
+ MIC.timer=setInterval(()=>{an.getFloatTimeDomainData(buf);let q=0;for(const x of buf)q+=x*x;const rms=Math.sqrt(q/buf.length),ora=performance.now();
+  if(rms>0.02)fino=ora+380; /* voce vicina: apri e tieni aperto un attimo dopo */
+  const apri=ora<fino&&micFase()&&micDistanza();gate.gain.setTargetAtTime(apri?1:0,ctx.currentTime,apri?0.012:0.05)},40);
+ return dest.stream}catch{return raw}};
 const micToggle=async()=>{if(!micDistanza())return;if(MIC.on){micSpegni();return micApplica()}
- try{MIC.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+ try{MIC.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:{ideal:true},noiseSuppression:{ideal:true},autoGainControl:{ideal:true},voiceIsolation:{ideal:true},channelCount:1}});MIC.tx=micSoloVoce(MIC.stream)}
  catch{pop(`<h2 data-tieni>🎤 Microfono non concesso</h2><p>Per parlare in discussione a distanza consenti il microfono nelle impostazioni del browser/app, poi riprova.</p>${btn('Ho capito','shut','r')}`);return}
  MIC.on=true;micApplica();micCollega()};
 {MIC.btn=document.createElement('button');MIC.btn.id='micbtn';MIC.btn.type='button';

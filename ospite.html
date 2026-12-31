@@ -2986,7 +2986,7 @@ const mostra=v=>{const f=()=>{V=v;if(chiave.startsWith('scegli')&&v.fase=='sala'
  const vb={carte:[120],notte:[60,900,60],attacco:[70,300,70,220,70,150,70,90,70,60,700],alba:[40],colpo:[500],voto:[150,120,150,120,150],scelta:[150,120,150],rogo:[90,250,90,250,400],fine:[200,100,200,100,500]}[v.fase];if(vb&&!v.pausa)try{navigator.vibrate?.(vb)}catch{}fasePrima=v.fase}
  /* la mano fredda: un brivido leggerissimo, solo per chi è toccato */
  if(v.brivido&&!V0brivido)try{navigator.vibrate?.([25,60,25])}catch{}V0brivido=!!v.brivido;
- D[v.fase]();if(v.pausa&&!v.capo&&!dlg.innerHTML)pop('<h2 data-pausa>In pausa</h2><p>Riprende chi organizza.</p>');if(!v.pausa&&dlg.querySelector('[data-pausa]'))shut();
+ micApplica();if(MIC.on)micCollega();D[v.fase]();if(v.pausa&&!v.capo&&!dlg.innerHTML)pop('<h2 data-pausa>In pausa</h2><p>Riprende chi organizza.</p>');if(!v.pausa&&dlg.querySelector('[data-pausa]'))shut();
  if(v.rich?.length&&!dlg.innerHTML){const x=v.rich[0];pop(`<h2 data-tieni>${esc(v.gi[x.i].n)} rientra</h2><p>Qualcuno chiede di continuare come ${esc(v.gi[x.i].n)} da un altro telefono. Controlla che sia davvero lui.</p>${btn('Sì, fallo rientrare','si:'+x.c,'r')}${btn('No','no:'+x.c)}`)}};
  giu?rinvio=f:f()};
 
@@ -3005,7 +3005,7 @@ ricarica(){location.reload()},esci(){manda({a:'esci'});V=null;volto=null;chiave=
 avanti(){capo('avanti')},piu(){capo('piu')},inizia(){capo('inizia')},sala(){capo('sala')},si(c){shut();capo('si',{c})},no(c){shut();capo('no',{c})},io(i){manda({a:'rientra',i:+i});draw('attesa','<h2>Un momento</h2>',`<div class="pa"><p>Chi organizza deve dire di sì sul suo telefono.</p></div>`)}};
 const fuori=t=>{buio('');return draw('fuori','<span class="sp"></span>',`<div style="text-align:center;text-shadow:0 1px 6px #000"><h2 style="font-size:64px">Lupus al Borgo</h2><p style="font:600 24px/1 'Grenze Gotisch',Georgia,serif;margin-top:8px">by Gabriele Palestini</p></div><div class="pa"><p>${esc(t)}</p></div>`,btn('Entra nella partita','dentro','r')+(P||LON?btn('Torna all\'inizio','casa','q'):''))};
 let ciao=()=>{},filo=null,volto=null;
-const riceve=m=>{if(m.t)return annunciaTesto(m.t);if(m.s)return m.s[0]=='_basta'?void(tieni()):voce(m.s);if(m.chisei)return ciao(V?io.n:'');if(m.v){if(!V&&dlg.querySelector('#ff'))shut(); /* cambia nome: gli aggiornamenti sala non chiudono il modulo */if(!V)chiave='';return mostra(m.v)}
+const riceve=m=>{if(m.rtc)return rtcIn(m.rtc.from,m.rtc);if(m.t)return annunciaTesto(m.t);if(m.s)return m.s[0]=='_basta'?void(tieni()):voce(m.s);if(m.chisei)return ciao(V?io.n:'');if(m.v){if(!V&&dlg.querySelector('#ff'))shut(); /* cambia nome: gli aggiornamenti sala non chiudono il modulo */if(!V)chiave='';return mostra(m.v)}
  if(m.corso?.length||m.err&&m.corso)return draw('corso','<h2>Partita in corso</h2>',`#<div class="pa"><p>${m.corso.length?'Se stavi già giocando, tocca il tuo nome. Altrimenti aspetta la prossima partita.':'Potrai entrare nella prossima partita. Tieni aperta questa pagina.'}</p></div>${m.corso.map(q=>btn(esc(q.n),'io:'+q.i)).join('')}`,btn('Riprova','dentro','q'));
  if(V&&!m.fig)return A.nome(m.err||'');if(m.err&&!m.fig&&volto!=null)return A.nome(m.err);if(m.presi)scegli(m.presi,m.fig?m.err:'',b=>{volto=b;act={};fuori(VOLTI[b]);A.nome()});else if(m.err)A.nome(m.err)};
 window.__back=()=>{if(dlg.innerHTML){if(!dlg.querySelector('[data-tieni],[data-pausa]'))shut();return 'ok'}if(OSP){const b=V?.fase=='sala'&&$('#top [data-a^="passo"]');b?b.click():A.menu();return 'ok'}return 'esci'};
@@ -3072,6 +3072,37 @@ let M=null,sala=()=>{};
 setInterval(()=>{const f=M?M.T.fase:LON&&V?V.fase:null,o=opz().mus;notturno(f=='notte'&&!document.hidden?(M?M.T.notte:V.notte):null,M?M.T.pausa:V?.pausa,o=='no'?0:o=='bassa'?.42:1,parlando)},250);
 /* prima che la partita cominci la serenata parte da sola */
 setTimeout(()=>musica(),150);document.addEventListener('pointerdown',()=>musica());
+
+/* --- 9.2 microfono discussione a distanza (WebRTC mesh, segnalazione via host).
+   Muto automatico di notte: traccia spenta e ascolto spento fuori discussione. --- */
+const peerDi=id=>{let h=5381;for(const c of String(id))h=((h*33)^c.charCodeAt(0))>>>0;return h.toString(16)};
+const MIC={on:false,stream:null,pcs:{},aud:{},btn:null};
+const micFase=()=>!!V&&['sala','parla','difesa','scelta','voto','rogo','fine'].includes(V.fase)&&!V.pausa;
+const micApplica=()=>{const ok=MIC.on&&micFase();MIC.stream?.getAudioTracks().forEach(t=>t.enabled=ok);for(const k in MIC.aud)MIC.aud[k].muted=!micFase();
+ if(MIC.btn)MIC.btn.textContent=!MIC.on?'🎤 Microfono spento — tocca per parlare':micFase()?'🎙️ Microfono acceso':'🔇 Muto di notte';};
+const micSegnale=(to,d)=>{if(LON)manda({a:'rtc',to,...d});else if(window.__rtcHost)window.__rtcHost(to,d)};
+const micPC=peer=>{if(MIC.pcs[peer])return MIC.pcs[peer];
+ const pc=MIC.pcs[peer]=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
+ MIC.stream?.getTracks().forEach(t=>pc.addTrack(t,MIC.stream));
+ pc.onicecandidate=e=>{if(e.candidate)micSegnale(peer,{ice:e.candidate.toJSON()})};
+ pc.ontrack=e=>{let a=MIC.aud[peer];if(!a){a=MIC.aud[peer]=new Audio();a.autoplay=true} a.srcObject=e.streams[0];a.muted=!micFase();a.play().catch(()=>{})};
+ pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState)){pc.close();delete MIC.pcs[peer]}};
+ return pc};
+const micCollega=async()=>{if(!MIC.on||!V)return;const mio=peerDi(io.t);
+ for(const g of V.gi){if(!g.p||g.p==mio||g.bot||MIC.pcs[g.p])continue;
+  const pc=micPC(g.p);if(mio<g.p){const o=await pc.createOffer();await pc.setLocalDescription(o);micSegnale(g.p,{sdp:pc.localDescription.toJSON()})}}};
+const rtcIn=async(from,d)=>{if(!MIC.on)return;const pc=micPC(from);
+ try{if(d.sdp){await pc.setRemoteDescription(d.sdp);if(d.sdp.type=='offer'){const a=await pc.createAnswer();await pc.setLocalDescription(a);micSegnale(from,{sdp:pc.localDescription.toJSON()})}}
+ else if(d.ice)await pc.addIceCandidate(d.ice)}catch{}};
+const micToggle=async()=>{if(MIC.on){MIC.on=false;MIC.stream?.getTracks().forEach(t=>t.stop());MIC.stream=null;
+   for(const k in MIC.pcs){MIC.pcs[k].close();delete MIC.pcs[k]}return micApplica()}
+ try{MIC.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+ catch{pop(`<h2 data-tieni>🎤 Microfono non concesso</h2><p>Per parlare in discussione a distanza consenti il microfono nelle impostazioni del browser/app, poi riprova.</p>${btn('Ho capito','shut','r')}`);return}
+ MIC.on=true;micApplica();micCollega()};
+if(LON||OSP){MIC.btn=document.createElement('button');MIC.btn.id='micbtn';
+ MIC.btn.setAttribute('style','position:fixed;right:12px;bottom:12px;z-index:60;font:800 16px Georgia,serif;padding:12px 16px;border-radius:999px;border:2px solid #8a6a35;background:linear-gradient(180deg,#f7ecd2,#ecd9ae);color:#2b1d10;box-shadow:0 6px 18px rgba(0,0,0,.45)');
+ MIC.btn.onclick=micToggle;document.body.append(MIC.btn);micApplica()}
+
 const ospita=async()=>{
  const tel=new Map();/* connessione -> gettone */const conn=id=>{let c=null;for(const[k,t]of tel)if(t==id)c=k;return c};
  let lon=null,codice='',acceso=false,lonErr=false;const spedisci=(c,m)=>typeof c=='string'?lon?.manda(c,m):P?.manda(c,JSON.stringify(m));
@@ -3089,11 +3120,13 @@ const ospita=async()=>{
  manda=m=>{if(m.a=='capo'&&m.k=='no'){const c=conn(m.c);if(c!=null)spedisci(c,{err:'Chi organizza ha detto di no.',corso:[]})}M.fai(io.t,m);if(m.a=='capo'&&['pausa','riprendi','opz'].includes(m.k)){m.k=='pausa'?ferma():m.k=='riprendi'?ripiglia():opz().voce||zitto();musica()}};
  ciao=(n,x)=>{const r=M.entra(io.t,n,true,x,volto);if(r.err||r.nome)return riceve(r);if(M.T.gi.length<2&&(SOLO||NBOT))capo('bot',{d:1,n:1+(NBOT||7)})};filo={torna(){lon?.torna()}};
  let W=SOLO?{st:'ok',solo:true,passo:3}:LONT?{st:'ok',lon:true,passo:1}:{st:load('lupus-rete',0)?'crea':'prima',scheda:'wifi',passo:1};
+ window.__rtcHost=(to,d)=>{for(const[c,t]of tel)if(peerDi(t)==to)spedisci(c,{rtc:{from:peerDi(io.t),...d}})};
  window.__rete={evento(c,tipo,d){
    if(tipo=='chiudi'){const t=tel.get(c);tel.delete(c);if(t&&conn(t)==null)M.esce(t);return}
    if(tipo!='dice')return;let m;try{m=JSON.parse(d)}catch{return}if(!m||typeof m!='object')return;
    if(m.a=='ciao'){if(typeof m.t!='string'||!/^[0-9a-f]{32}$/.test(m.t)||m.t==io.t)return;tel.delete(c);tel.set(c,m.t);const r=M.entra(m.t,m.n,false,!!m.x,m.b);if(!r.ok)spedisci(c,r);return}
    const t=tel.get(c);if(!t||m.a=='capo')return;
+   if(m.a=='rtc'){if(m.to==peerDi(io.t))rtcIn(peerDi(t),m);else for(const[c2,t2]of tel)if(peerDi(t2)==m.to)spedisci(c2,{rtc:{from:peerDi(t),sdp:m.sdp,ice:m.ice}});return}
    if(m.a=='rientra')return M.rientra(t,m.i);M.fai(t,m);if(m.a=='esci')tel.delete(c)},
   pronta(n,k,u){store('lupus-rete',1);W={st:'ok',nome:n,chiave:k,url:u,scheda:'wifi',passo:1};ridis()},no(perche){W={st:'no',perche,passo:1};ridis()},trovato(){}};
  const ridis=()=>{if(V?.fase=='sala')sala();if($('#lonp'))$('#lonp').innerHTML=riqLon();if($('#inv'))A.invita()};

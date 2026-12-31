@@ -146,7 +146,7 @@ claude-share{--claude-color:#17252b;--claude-background:#f4e8d0}
 .due.qua .bt{display:block;overflow-wrap:normal;word-break:normal;hyphens:none}
 @media(max-width:380px){.due.qua .b{font-size:18px;grid-template-columns:30px minmax(0,1fr);padding:8px 9px;gap:7px}.due.qua svg{width:30px;height:24px}.b small{font-size:12.5px}}
 /* 12.4 correzioni video: niente accavallamenti, artigli/fuoco sul ritratto */
-.seg{flex-wrap:wrap}.seg button{flex:1 1 68px;min-width:0;line-height:1.15;overflow-wrap:break-word}.no,.pa{overflow:hidden}.no b,.pa b{overflow-wrap:break-word}input[type=range]{display:block;box-sizing:border-box}
+.seg{flex-wrap:wrap}.seg button{flex:1 1 68px;min-width:0;line-height:1.15;overflow-wrap:break-word}.no b,.pa b{overflow-wrap:break-word}.mid>*{flex-shrink:0}input[type=range]{display:block;box-sizing:border-box}
 .artigli{position:absolute;inset:-3px;width:calc(100% + 6px);height:calc(100% + 6px);z-index:4;pointer-events:none;filter:drop-shadow(0 4px 5px #0009)}
 .artigli .strappi path{fill:#8f1008;stroke:#2b0302;stroke-width:1.5;stroke-linejoin:round;clip-path:inset(0 0 100% 0);animation:graffia .28s .35s ease-in both}
 .artigli .strappi path:nth-child(2){animation-delay:.45s}.artigli .strappi path:nth-child(3){animation-delay:.55s}
@@ -3194,7 +3194,7 @@ const ospita=async()=>{
  /* apre la partita anche a chi è lontano */
  const accendi=async()=>{if(acceso)return;acceso=true;lonErr=false;const c=load('lupus-codice',null);codice=c&&Date.now()-c.q<864e5?c.c:'';if(!window.__lon)try{await new Promise((ok,no)=>{const x=document.createElement('script');x.src='lontano.js';x.onload=()=>{window.__lon=1;ok()};x.onerror=no;document.head.append(x)})}catch{acceso=false;lonErr=true;return ridis()}codice=codice||LONTANO.nuovo();store('lupus-codice',{q:Date.now(),c:codice});
   try{lon=await LONTANO.ospita(codice,(...a)=>window.__rete.evento(...a),()=>ridis())}catch{acceso=false;lonErr=true}ridis()};
- const LINKWEB='https://lupusborgo.pages.dev/ospite?v=124';
+ const LINKWEB='https://lupusborgo.pages.dev/ospite?v=125';
  const linkOspite=()=>LINKWEB+'&c='+codice;
  const invitoTesto=()=>`Vieni a giocare a Lupus al Borgo!\n\nTocca il link e poi «Entra al borgo»: si apre nel browser, senza scaricare nessuna app (Android e iPhone).\n${linkOspite()}\n\nOppure apri ${LINKWEB} e scrivi il codice: ${LONTANO.bello(codice)}`;
  const riqLon=()=>codice?`<h3>Invita gli altri</h3><p><b>Più semplice:</b> tocca «Condividi invito». Oppure fai <b>inquadrare il QR</b> con la fotocamera: si apre il gioco nel <b>browser</b>, senza scaricare l'app.</p>${qr(linkOspite())}<p class="cod">${LONTANO.bello(codice)}</p><p>Codice da dettare a chi scrive l'indirizzo a mano.</p><p>${lonErr?'<b>Collegamento non riuscito.</b> Controlla internet di questo telefono.':lon?.vivo?'Entrano coi dati mobili, anche seduti qui vicino. Serve solo internet.':'<b>Mi collego a internet…</b>'}${lonErr?btn('Riprova a collegarmi','lontano','r'):''}</p>`:'<h3>Un momento…</h3>';

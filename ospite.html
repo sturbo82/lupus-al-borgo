@@ -3093,14 +3093,14 @@ const micFase=()=>!!V&&['sala','parla','difesa','scelta','voto','rogo','fine'].i
 const micDistanza=()=>OSP?LONT&&!VICINI:!!(LON&&V?.dist); /* 9.3 microfono SOLO a distanza: in ognuno col suo non esiste */
 const micSpegni=()=>{MIC.on=false;window.__micParla=false;clearInterval(MIC.timer);MIC.timer=null;for(const k in MIC.rx){clearInterval(MIC.rx[k].timer);try{MIC.rx[k].src.disconnect()}catch{}delete MIC.rx[k]}for(const k in MIC.aud){MIC.aud[k].srcObject=null;delete MIC.aud[k]}MIC.ctx?.close().catch(()=>{});MIC.ctx=null;MIC.stream?.getTracks().forEach(t=>t.stop());MIC.tx?.getTracks().forEach(t=>t.stop());MIC.stream=MIC.tx=null;for(const k in MIC.pcs){MIC.pcs[k].close();delete MIC.pcs[k]}};
 const micApplica=()=>{if(!micDistanza()&&MIC.on)micSpegni();const ok=MIC.on&&micFase()&&micDistanza();window.__micParla=ok;(MIC.tx||MIC.stream)?.getAudioTracks().forEach(t=>t.enabled=ok);for(const k in MIC.aud)MIC.aud[k].muted=!micFase()||!micDistanza();musica();
- if(MIC.btn){MIC.btn.style.display=micDistanza()?'':'none';MIC.btn.textContent=!MIC.on?'🎤 Microfono spento — tocca per parlare':micFase()?'🎙️ Microfono acceso':'🔇 Muto di notte'}};
+ if(MIC.btn){MIC.btn.style.display=micDistanza()?'':'none';MIC.btn.textContent=!MIC.on?'🎤 Microfono spento — tocca per parlare':micFase()?'🎙️ Microfono acceso · '+Object.values(MIC.pcs).filter(pc=>pc.connectionState=='connected').length+' collegati':'🔇 Muto di notte'}};
 const micSegnale=(to,d)=>{if(LON)manda({a:'rtc',to,...d});else if(window.__rtcHost)window.__rtcHost(to,d)};
 const micPC=peer=>{if(MIC.pcs[peer])return MIC.pcs[peer];
  const pc=MIC.pcs[peer]=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
- const tx=MIC.tx||MIC.stream;tx?.getTracks().forEach(t=>pc.addTrack(t,tx));
+ const tx=MIC.tx||MIC.stream;tx?.getTracks().forEach(t=>{const sd=pc.addTrack(t,tx);try{const pr=sd.getParameters();pr.encodings=[{...(pr.encodings?.[0]||{}),maxBitrate:16000}];sd.setParameters(pr)}catch{}}); /* 11.0 fino a 24: voce leggera 16 kb/s per collegamento */
  pc.onicecandidate=e=>{if(e.candidate)micSegnale(peer,{ice:e.candidate.toJSON()})};
  pc.ontrack=e=>micRicevi(peer,e.streams[0]);
- pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState)){pc.close();delete MIC.pcs[peer]}};
+ pc.onconnectionstatechange=()=>{micApplica();if(pc.connectionState=='disconnected')setTimeout(()=>{if(MIC.pcs[peer]==pc&&pc.connectionState=='disconnected'&&peerDi(io.t)<peer)micOfferta(peer,true)},2500);if(['failed','closed'].includes(pc.connectionState)){pc.close();delete MIC.pcs[peer];setTimeout(micCollega,1200)}};
  return pc};
 /* 9.4 in ricezione solo voci: cancello anche sulle voci degli altri, la loro musica/sottofondo non passa */
 const micRicevi=(peer,stream)=>{const ctx=MIC.ctx;
@@ -3114,9 +3114,10 @@ const micRicevi=(peer,stream)=>{const ctx=MIC.ctx;
   if(rms>0.015)fino=ora+380;
   const apri=ora<fino&&micFase()&&micDistanza();gate.gain.setTargetAtTime(apri?1:0,ctx.currentTime,apri?0.012:0.05)},40);
  MIC.rx[peer]={src,timer}};
-const micCollega=async()=>{if(!MIC.on||!V||!micDistanza())return;const mio=peerDi(io.t);
- for(const g of V.gi){if(!g.p||g.p==mio||g.bot||MIC.pcs[g.p])continue;
-  const pc=micPC(g.p);if(mio<g.p){const o=await pc.createOffer();await pc.setLocalDescription(o);micSegnale(g.p,{sdp:pc.localDescription.toJSON()})}}};
+const micOfferta=async(peer,restart)=>{const pc=micPC(peer);try{const o=await pc.createOffer(restart?{iceRestart:true}:undefined);await pc.setLocalDescription(o);micSegnale(peer,{sdp:pc.localDescription.toJSON()})}catch{}};
+const micCollega=async()=>{if(!MIC.on||!V||!micDistanza())return;const mio=peerDi(io.t),presenti=new Set(V.gi.filter(g=>g.p&&!g.bot).map(g=>g.p));
+ for(const peer in MIC.pcs)if(!presenti.has(peer)){MIC.pcs[peer].close();delete MIC.pcs[peer];if(MIC.aud[peer]){MIC.aud[peer].srcObject=null;delete MIC.aud[peer]}} /* chi esce non resta collegato */
+ let n=0;for(const g of V.gi){if(!g.p||g.p==mio||g.bot||MIC.pcs[g.p])continue;micPC(g.p);if(mio<g.p)setTimeout(()=>micOfferta(g.p),n++*90)} /* 24 telefoni: offerte scaglionate, niente raffica */};
 const rtcIn=async(from,d)=>{if(!MIC.on||!micDistanza())return;const pc=micPC(from);
  try{if(d.sdp){await pc.setRemoteDescription(d.sdp);if(d.sdp.type=='offer'){const a=await pc.createAnswer();await pc.setLocalDescription(a);micSegnale(from,{sdp:pc.localDescription.toJSON()})}}
  else if(d.ice)await pc.addIceCandidate(d.ice)}catch{}};
@@ -3147,7 +3148,7 @@ const ospita=async()=>{
  /* apre la partita anche a chi è lontano */
  const accendi=async()=>{if(acceso)return;acceso=true;lonErr=false;const c=load('lupus-codice',null);codice=c&&Date.now()-c.q<864e5?c.c:'';if(!window.__lon)try{await new Promise((ok,no)=>{const x=document.createElement('script');x.src='lontano.js';x.onload=()=>{window.__lon=1;ok()};x.onerror=no;document.head.append(x)})}catch{acceso=false;lonErr=true;return ridis()}codice=codice||LONTANO.nuovo();store('lupus-codice',{q:Date.now(),c:codice});
   try{lon=await LONTANO.ospita(codice,(...a)=>window.__rete.evento(...a),()=>ridis())}catch{acceso=false;lonErr=true}ridis()};
- const LINKWEB='https://lupusborgo.pages.dev/ospite?v=109';
+ const LINKWEB='https://lupusborgo.pages.dev/ospite?v=110';
  const linkOspite=()=>LINKWEB+'&c='+codice;
  const invitoTesto=()=>`Vieni a giocare a Lupus al Borgo!\n\nTocca il link e poi «Entra al borgo»: si apre nel browser, senza scaricare nessuna app (Android e iPhone).\n${linkOspite()}\n\nOppure apri ${LINKWEB} e scrivi il codice: ${LONTANO.bello(codice)}`;
  const riqLon=()=>codice?`<h3>Senza scaricare l'app</h3><p>Fai <b>inquadrare il QR</b> con la fotocamera: si apre il gioco nel <b>browser</b>, Android e iPhone. Oppure manda il link con SMS o condivisione.</p>${qr(linkOspite())}<p class="cod">${LONTANO.bello(codice)}</p><p>Codice da dettare a chi scrive l'indirizzo a mano.</p><p>${lonErr?'<b>Collegamento non riuscito.</b> Controlla internet di questo telefono.':lon?.vivo?'Entrano coi dati mobili, anche seduti qui vicino. Serve solo internet.':'<b>Mi collego a internet…</b>'}${lonErr?btn('Riprova a collegarmi','lontano','r'):''}</p>`:'<h3>Un momento…</h3>';

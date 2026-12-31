@@ -1,0 +1,20 @@
+{
+ "name": "Lupus al Borgo",
+ "short_name": "Lupus",
+ "lang": "it",
+ "description": "Lupus in Fabula a San Benedetto del Tronto: narratore con voce italiana, 4-24 giocatori.",
+ "start_url": "app.html",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#0c2e38",
+ "theme_color": "#0c2e38",
+ "icons": [
+  {
+   "src": "icon.svg",
+   "sizes": "any",
+   "type": "image/svg+xml",
+   "purpose": "any"
+  }
+ ]
+}

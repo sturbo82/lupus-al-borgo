@@ -3056,7 +3056,7 @@ au.onerror=()=>{const x=ora_;if(x&&!sospeso&&++tent<=10)setTimeout(()=>{if(ora_=
 /* watchdog: avanza solo se l'audio è davvero fermo oltre la sua durata, o se è in pausa da troppo */
 /* watchdog prudente: mai tagliare la coda. Avanza solo a fine vera (ended)
    o se l'audio e' fermo da oltre durata+8s senza avanzare. */
-let fermoDa=0;setInterval(()=>{if(!parlando||sospeso||!ora_)return;conta+=.5;totVoce+=.5;if(totVoce>(DUR[ora_]||3)/(opz().rate||1)+8)return prossima(); /* 10.0 tetto duro voce, tutte le modalita */const t=au.currentTime||0;if(t>ultT+.05){ultT=t;fermoDa=0;conta=Math.min(conta,t)}else fermoDa+=.5;if(au.ended)prossima();else if(fermoDa>(DUR[ora_]||3)+8)prossima();else if(au.paused&&fermoDa>2&&tent<=10){tent++;suona()}},500);
+let fermoDa=0;setInterval(()=>{if(!parlando||sospeso||!ora_)return;conta+=.5;totVoce+=.5;if(totVoce>(DUR[ora_]||3)/(opz().rate||1)+2.5)return prossima(); /* 10.1 tetto duro breve voce, tutte le modalita (blocco rogo) */const t=au.currentTime||0;if(t>ultT+.05){ultT=t;fermoDa=0;conta=Math.min(conta,t)}else fermoDa+=.5;if(au.ended)prossima();else if(fermoDa>(DUR[ora_]||3)+2.5)prossima();else if(au.paused&&fermoDa>2&&tent<=10){tent++;suona()}},500);
 /* annuncio scritto su OGNI telefono, in sincrono con la voce: chi è chiamato si legge anche senza audio */
 let bannerT=[];
 const annunciaTesto=(l,off=0)=>{const F=$('#filo');if(!F)return;let at=off,ingio=[];for(const x of l){const d=(DUR[x]||3)*1000/(M?opz().rate||1:1);const m=x.match(/^([a-z]+)_a$/),z=x.match(/^([a-z]+)_z$/),e=x.match(/^e_([a-z]+)$/),a=x.match(/^jett61_a_([a-z]+)(?:_(\d+))?$/),c61=null;if(a)ingio.push(a[2]?a[2]+' '+(a[1]=='lupo'?'Lupi':'Paesani'):annuncioMazzo({[a[1]]:1}).voci[0].testo);
@@ -3146,7 +3146,7 @@ const ospita=async()=>{
  /* apre la partita anche a chi è lontano */
  const accendi=async()=>{if(acceso)return;acceso=true;lonErr=false;const c=load('lupus-codice',null);codice=c&&Date.now()-c.q<864e5?c.c:'';if(!window.__lon)try{await new Promise((ok,no)=>{const x=document.createElement('script');x.src='lontano.js';x.onload=()=>{window.__lon=1;ok()};x.onerror=no;document.head.append(x)})}catch{acceso=false;lonErr=true;return ridis()}codice=codice||LONTANO.nuovo();store('lupus-codice',{q:Date.now(),c:codice});
   try{lon=await LONTANO.ospita(codice,(...a)=>window.__rete.evento(...a),()=>ridis())}catch{acceso=false;lonErr=true}ridis()};
- const LINKWEB='https://lupusborgo.pages.dev/ospite?v=100';
+ const LINKWEB='https://lupusborgo.pages.dev/ospite?v=101';
  const linkOspite=()=>LINKWEB+'&c='+codice;
  const invitoTesto=()=>`Vieni a giocare a Lupus al Borgo!\n\nTocca il link e poi «Entra al borgo»: si apre nel browser, senza scaricare nessuna app (Android e iPhone).\n${linkOspite()}\n\nOppure apri ${LINKWEB} e scrivi il codice: ${LONTANO.bello(codice)}`;
  const riqLon=()=>codice?`<h3>Senza scaricare l'app</h3><p>Fai <b>inquadrare il QR</b> con la fotocamera: si apre il gioco nel <b>browser</b>, Android e iPhone. Oppure manda il link con SMS o condivisione.</p>${qr(linkOspite())}<p class="cod">${LONTANO.bello(codice)}</p><p>Codice da dettare a chi scrive l'indirizzo a mano.</p><p>${lonErr?'<b>Collegamento non riuscito.</b> Controlla internet di questo telefono.':lon?.vivo?'Entrano coi dati mobili, anche seduti qui vicino. Serve solo internet.':'<b>Mi collego a internet…</b>'}${lonErr?btn('Riprova a collegarmi','lontano','r'):''}</p>`:'<h3>Un momento…</h3>';

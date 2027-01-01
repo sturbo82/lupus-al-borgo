@@ -239,6 +239,8 @@ body.filo-on #mid{padding-top:74px}
 .racc{align-self:center;margin:auto 0 6vh;display:grid;justify-items:center;gap:10px;color:#fff3d6;text-align:center;max-width:100%}.racc-t{font:800 30px/1.05 "Grenze Gotisch",Georgia,serif;text-shadow:0 2px 3px #000,0 0 8px #000,0 0 18px #000,0 0 30px #000c}.racc-h{font-size:54px;text-shadow:0 3px 5px #000,0 0 24px #000}
 .racc-v{display:flex;flex-wrap:wrap;gap:12px;justify-content:center}.racc-v>div{display:grid;justify-items:center;gap:6px}.racc-f{position:relative;display:block;width:min(46vw,190px);aspect-ratio:1}.racc-f>.av{width:100%!important;height:100%!important;border:3px solid #e0b264;border-radius:16px;box-shadow:0 8px 26px #000a}.racc-v.tanti .racc-f{width:min(27vw,112px)}
 .racc-v b{font:800 30px/1 "Grenze Gotisch",Georgia,serif;text-shadow:0 2px 3px #000,0 0 8px #000,0 0 18px #000,0 0 30px #000c}.racc-v.tanti b{font-size:20px}
+/* 17.5 dove la scena ha un personaggio, i ritratti stanno in alto e non lo coprono */
+.racc.alto{margin:1vh 0 auto}.racc.alto .racc-f{width:min(34vw,140px)}.racc.alto .tanti .racc-f{width:min(26vw,104px)}
 </style></head>
 <body>
 <div id="sky" aria-hidden="true"><i></i></div>
@@ -418,8 +420,8 @@ prima:[['ff_prima','ff_prima2','ff_prima3'],['La prima vittima','Il primo letto 
 salvo:[['ff_salvo'],['La porta sbarrata','Un passo dalla morte'],['n_porta','v_mura_n']],
 strega:[['ff_strega'],['Il veleno della Strega','Un bicchiere di troppo'],['n_strega'],'veleno'],
 caccia:[['ff_caccia','p_colpo'],['L\'ultimo colpo','Il colpo del Cacciatore'],['n_cacciatore'],'cacciatore'],
-innocente:[['ff_innocente','ff_innocente2','ff_innocente3'],['Un innocente al rogo','L\'errore della piazza','Senza colpa'],['g_piazza','v_vicolo_t','g_pirati'],'rogo'],
-smasch:[['ff_smasch','ff_smasch2','ff_smasch3'],['Il lupo smascherato','Pelo bruciato','Giù la maschera'],['g_pirati','v_vicolo_t','g_festa'],'rogo'],
+innocente:[['ff_innocente','ff_innocente2','ff_innocente3'],['Un innocente al rogo','L\'errore della piazza','Senza colpa'],['g_piazza','v_vicolo_t'],'rogo'],
+smasch:[['ff_smasch','ff_smasch2','ff_smasch3'],['Il lupo smascherato','Pelo bruciato','Giù la maschera'],['g_pirati','g_festa'],'rogo'],
 tradito:[['ff_tradito'],['Il traditore del branco','Lupo contro lupo'],['n_lupicollina','n_porta','n_lupisbarcano']],
 fiuto:[['ff_fiuto','ff_fiuto2'],['Il fiuto migliore'],['v_mura_g','g_ponte','v_piazza_g']],
 peggio:[['ff_peggio','ff_peggio2','ff_aiuto'],['L\'intuito peggiore','L\'intuito peggiore del borgo'],['g_botti','g_buoi','g_bucato','g_vicolo']],
@@ -429,7 +431,7 @@ veggente:[['ff_veggente','ff_veggente2'],['Il Veggente','Chi vedeva nel buio'],[
 ultimo:[['ff_ultimo'],['In piedi fino alla fine'],['v_alba_g','g_orologio']]};
 /* 17.3 sempre alla fine: chi ha votato meglio e chi peggio. Lupi e Servo non contano, loro sbagliano apposta. Con almeno 3 persone vere si giudicano solo loro. */
 const giudizio=g=>{const era=i=>(g[i].o||g[i].r)=='lupo',veri=g.filter(p=>!p.bot).length>2,l=g.map((p,i)=>{const v=(p.sosp||[]).filter(x=>g[x]),si=v.filter(era).length;return{i,n:v.length,si,no:v.length-si,ok:v.length>0&&!era(i)&&p.r!='lupo'&&p.r!='servo'&&!(veri&&p.bot)}}).filter(x=>x.ok),
- top=(a,f)=>{if(!a.length)return[];const m=Math.max(...a.map(f));const t=a.filter(x=>f(x)==m).map(x=>x.i);return t.length<7?t:[]},m=top(l.filter(x=>x.si),x=>x.si*100+x.si/x.n),p=top(l.filter(x=>x.no&&!m.includes(x.i)),x=>(x.no-x.si)*100+x.no/x.n);return{m,p}};
+ top=(a,f,lupo)=>{if(!a.length)return[];const m=Math.max(...a.map(f));let t=a.filter(x=>f(x)==m);if(t.length>3&&t.some(x=>!g[x.i].bot))t=t.filter(x=>!g[x.i].bot);if(t.length>3){/* tanti pari: vince chi ci è arrivato prima */const pr=x=>{const v=(g[x.i].sosp||[]).filter(y=>g[y]),k=v.findIndex(y=>era(y)==lupo);return k<0?99:k},b=Math.min(...t.map(pr));t=t.filter(x=>pr(x)==b)}t=t.map(x=>x.i);return t.length<7?t:[]},m=top(l.filter(x=>x.si),x=>x.si*100+x.si/x.n,true),p=top(l.filter(x=>x.no&&!m.includes(x.i)),x=>(x.no-x.si)*100+x.no/x.n,false);return{m,p}};
 const racconto=(w,g,vitt,roghi,ex={})=>{const m=ex.m||{},q=[],ok=i=>i!=null&&g[i],lup=i=>(g[i].o||g[i].r)=='lupo'||g[i].r=='lupo',uso=new Set,
  im=(k,l)=>{const x=l.filter(y=>!uso.has(y)),y=pesca(m,'ff_i_'+k,x.length?x:l);uso.add(y);return y},
  voti=i=>(g[i].sosp||[]).filter(ok),era=i=>(g[i].o||g[i].r)=='lupo',/* solo chi era lupo fin dall'inizio: la Sosia può esserlo diventata dopo il voto */
@@ -451,7 +453,7 @@ const racconto=(w,g,vitt,roghi,ex={})=>{const m=ex.m||{},q=[],ok=i=>i!=null&&g[i
 /* sfondo del quadro: le vedute che finiscono in _n e quelle n_ sono di notte */
 scenaFine=im=>{const g=!/^n_|_n$/.test(im);document.body.className=g?'day':'';sfondo(document.querySelector(g?'#sky i':'#sky'),`img/${im}.webp`)};
 /* il quadro in corso: volto grande e poche parole, la scena resta tutta visibile */
-const quadro=(x,volto,nome,fx)=>`<div class="racc in"><p class="racc-t">${x.t}</p><div class="racc-v ${x.l.length>1?'tanti':''}">${x.l.map(i=>`<div><span class="racc-f">${volto(i)}${fx&&x.fx?EFFETTO_MORTE(x.fx):''}</span><b>${nome(i)}</b></div>`).join('')}</div></div>`;
+const quadro=(x,volto,nome,fx)=>`<div class="racc in ${/veggente|strega|cacciatore|giullare|lup/.test(x.im)?'alto':''}"><p class="racc-t">${x.t}</p><div class="racc-v ${x.l.length>1?'tanti':''}">${x.l.map(i=>`<div><span class="racc-f">${volto(i)}${fx&&x.fx?EFFETTO_MORTE(x.fx):''}</span><b>${nome(i)}</b></div>`).join('')}</div></div>`;
 /* come il narratore chiama un giocatore: per nome se l'ha registrato, altrimenti con la sua figura */
 const NOMI='gabriele filippo palmiro giuseppe paolo andrea marco luca matteo francesco alessandro davide simone lorenzo stefano roberto antonio giovanni mario luigi carlo franco fabio fabrizio daniele riccardo federico michele massimo maurizio claudio enrico emanuele nicola pietro vincenzo domenico salvatore angelo sergio bruno gino tommaso leonardo edoardo diego giacomo mattia christian alberto maria anna giulia sofia chiara sara martina francesca laura elena paola silvia valentina alessia federica giorgia elisa roberta barbara cristina daniela simona monica stefania patrizia angela rosa lucia teresa carla franca rita marta alice aurora emma ginevra beatrice greta gaia noemi ilaria serena veronica claudia michela arianna camilla viola nicole alessandra sandra livio lia gianni giancarlo'.split(' ');
 const FIGURE=VOLTI.map((n,b)=>n?b:null).filter(b=>b!=null); /* 15.7 figura eliminata: indici 33, (16.4) 4 e (16.5) 31 vuoti, gli altri indici restano stabili */
@@ -1011,7 +1013,7 @@ shot(again){const i=G.shot;draw(head(),`<div class="mid c">${NOMGRANDE('Il Cacci
 talk(){if(G.owl!=null&&!G.p[G.owl].v)G.owl=null;const D=G.extra?60:S.talk,morti=G.p.map((_,i)=>i).filter(i=>!G.p[i].v);let warn=D<=60,t;
  const rinfresca=()=>{const e=$('#aldila');if(e)e.outerHTML=aldilaHtml()};
  const chiMorti=(tit,txt,el,a)=>pop(`<h2>${tit}</h2><p>${txt}</p>${el.length?`<div class="gr">${el.map(i=>`<button class="k" data-a="${a}:${i}">${AVT(i)}<b>${nf(i)}</b><small>Morto</small></button>`).join('')}</div>`:'<p><b>✅ Già fatto. Aspetta domani.</b></p>'}${btn('↩ Torna indietro','shut','grande')}`);
- draw(head(),`<div class="mid c"><div class="pa nar">${ring(1)}<div class="g"><h2>Parlate</h2><p>${scena(G.dd?.g)}<br><b>${domanda(G.dd?.g)}</b></p><p class="mut">Siete vivi in ${alive().length}</p></div></div>${MORTI()}${aldilaHtml()}</div>`,
+ draw(head(),`<div class="mid c"><div class="pa nar">${ring(1)}<div class="g"><h2>Parlate</h2><p><b>${domanda(G.dd?.g)}</b></p><p class="mut">Siete vivi in ${alive().length}</p></div></div>${MORTI()}${aldilaHtml()}</div>`,
  (morti.length?`<button class="b r grande" data-a="ind">Dai un indizio</button>`:'')+`<div class="row"><button class="b" data-a="more">+30 secondi</button><button class="b r" data-a="v">Votate ora</button></div>`,
  {more(){mx+=30;t?t.add(30):ex+=30},v(){fine()},shut(){shut()},
   ind(){chiMorti('Chi sei?','Dai il telefono al morto: tocca il tuo nome.',morti.filter(i=>G.p[i].ind!=G.night),'ind2')},

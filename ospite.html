@@ -3395,7 +3395,7 @@ const I={x:'<path d="M6 6l12 12M18 6L6 18"/>',pause:'<path d="M9 5v14M15 5v14"/>
 const ic=(n,l,a)=>`<button class="ic" aria-label="${l}" data-a="${a}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg></button>`;
 const btn=(t,a,c='',o='')=>`<button class="b ${c}" data-a="${a}" ${o}>${t}</button>`;
 /* 17.8 quello che ha visto la Bambina, o il mattarello della Nonna: piccolo e solo sul suo schermo. I rintocchi li leggono tutti */
-let cuoreT=0;
+let cuoreT=0,mioTurno='';
 /* 19.0 «sono passati da te»: lo vede solo chi è stato davvero guardato di notte da chi può uccidere. La figura resta la stessa per tutta l'alba */
 const PASSATO={lupo:[['s_lupo1','Un lupo ti ha scrutato','Era alla tua porta. Poi se n\'è andato.'],['s_lupo2','Un lupo ti ha annusato','Dormivi. Stanotte ha cercato altrove.'],['s_lupo3','Due occhi su di te','Il branco ha pensato a te. Poi ha cambiato idea.']],strega:[['s_strega','La Strega ti ha fissato','La goccia era già pronta. L\'ha tenuta per sé.']],civetta:[['s_civetta','La Civetta era da te','Ti ha guardato a lungo, in silenzio.']],cacciatore:[['s_caccia','Eri nel mirino','Il Cacciatore ha puntato te. Poi ha spostato il tiro.']]};
 const PASS=()=>{const l=PASSATO[V.passato];return l[((V.notte||1)+V.io)%l.length]};
@@ -3519,6 +3519,8 @@ const mostra=v=>{const f=()=>{V=v;if(chiave.startsWith('scegli')&&act.volto&&['s
  /* la mano fredda: un brivido leggerissimo, solo per chi è toccato */
  /* 19.0 mentre i lupi scelgono il cuore batte su tutti i telefoni, allo stesso modo: nessuno capisce chi è sveglio */
  if(v.cuore&&!v.pausa){if(!cuoreT){const b=()=>{try{navigator.vibrate?.([45,110,70])}catch{}};b();cuoreT=setInterval(b,1100)}}else if(cuoreT){clearInterval(cuoreT);cuoreT=0}
+ /* 19.5 a distanza il telefono vibra quando tocca a te: nessuno è lì a sentirlo */
+ {const t=v.dist&&v.fase=='notte'&&v.vivo&&v.az&&!v.az.dorme&&!v.az.ok?v.notte+v.r:'';if(t&&t!=mioTurno)try{navigator.vibrate?.([220,120,220])}catch{}mioTurno=t}
  if(v.brivido&&!V0brivido)try{navigator.vibrate?.([25,60,25])}catch{}V0brivido=!!v.brivido;
  micApplica();if(MIC.on)micCollega();D[v.fase]();document.body.classList.toggle('bimba',v.fase=='notte'&&v.r=='bambina'&&v.vivo);if(v.pausa&&!v.capo&&!dlg.innerHTML)pop('<h2 data-pausa>In pausa</h2><p>Riprende chi organizza.</p>');if(!v.pausa&&dlg.querySelector('[data-pausa]'))shut();
  if(v.rich?.length&&!dlg.innerHTML){const x=v.rich[0];pop(`<h2 data-tieni>${esc(v.gi[x.i].n)} rientra</h2><p>Qualcuno chiede di continuare come ${esc(v.gi[x.i].n)} da un altro telefono. Controlla che sia davvero lui.</p>${btn('Sì, fallo rientrare','si:'+x.c,'r')}${btn('No','no:'+x.c)}`)}};
@@ -3552,7 +3554,7 @@ window.__back=()=>{if(dlg.querySelector('[data-a=altrafig]')){A.altrafig();retur
 /* ================= telefono ospite ================= */
 if(LON){
  const dico=t=>filoTesto(t||'');let L=null,visto=false;const t0=Date.now();
- ciao=(n,x)=>L?.manda({a:'ciao',t:io.t,n:n||'',x:x?1:0,b:volto,w:194,e:VOLFISSO?1:0});manda=m=>L?.manda(m);filo={torna(){L?.torna()}};
+ ciao=(n,x)=>L?.manda({a:'ciao',t:io.t,n:n||'',x:x?1:0,b:volto,w:195,e:VOLFISSO?1:0});manda=m=>L?.manda(m);filo={torna(){L?.torna()}};
  fuori('Cerco la partita…');
  const guasto=t=>{dico('');draw('ko','<h2>Non riesco a entrare</h2>',`<div class="pa"><p>${t}</p></div>`,btn('Riprova','ricarica','r'))};const avvia=async()=>{try{L=await LONTANO.entra(LON,m=>riceve(m),su=>{if(su){clearTimeout(window.__giu);dico('');visto=true;ciao(V?io.n:'')}else{dico('Mi ricollego…');clearTimeout(window.__giu);window.__giu=setTimeout(()=>dico('Chi organizza non risponde. Aspettate: si riprende quando riapre l\'app.'),25000)}});L.torna()}catch{guasto('Questo telefono non riesce a collegarsi. Aggiorna il telefono e riprova.')}};/* 9.0: pagina ospiti singola su GitHub: lontano.js è già incorporato, non ricaricarlo (404) */if(typeof LONTANO!='undefined')avvia();else{const s=document.createElement('script');s.src='lontano.js';s.onerror=()=>guasto('La pagina non si è caricata bene. Controlla internet e riprova.');s.onload=avvia;document.head.append(s)}
  setInterval(()=>{if(visto||!L||Date.now()-t0<9000)return;dico(L.rete()?'Non trovo la partita. Chi ti ha invitato deve tenere l\'app aperta. Controlla anche il codice.':'Serve internet: accendi i dati o il Wi‑Fi.')},2000);
@@ -3564,7 +3566,7 @@ else if(!OSP){
   q.onmessage=e=>{ult=Date.now();if(q!==ws)return;try{riceve(JSON.parse(e.data))}catch(x){console.error(x)}};
   q.onclose=()=>{if(q!==ws)return;giro++;if(giro>1){filoTesto(giro>5?'Non trovo più la partita. Inquadra di nuovo il primo codice, quello del Wi-Fi. Se non basta, spegni i dati mobili.':'Mi ricollego…')}tm=setTimeout(apri,Math.min(4000,400*giro))}};
  manda=m=>{if(ws?.readyState==1)ws.send(JSON.stringify(m))};
- ciao=(n,x)=>manda({a:'ciao',t:io.t,n:n||'',x:x?1:0,b:volto,w:194,e:VOLFISSO?1:0});
+ ciao=(n,x)=>manda({a:'ciao',t:io.t,n:n||'',x:x?1:0,b:volto,w:195,e:VOLFISSO?1:0});
  filo={torna(){if(!ws||ws.readyState>1||Date.now()-ult>9000){try{ws.onclose=null;ws.close()}catch{}apri()}}};
  setInterval(()=>{if(!document.hidden&&ws?.readyState==1&&Date.now()-ult>15000)filo.torna()},3000);
  fuori('Entro nella partita…');apri();
@@ -3596,7 +3598,7 @@ const annunciaTesto=(l,off=0)=>{const F=$('#filo');if(!F)return;let at=off,ingio
  if(txt)bannerT.push(setTimeout(()=>{if(txt!='Chiudete gli occhi'||!V||V.fase=='notte')filoTesto(txt)},at));at+=d+220}
  bannerT.push(setTimeout(()=>filoTesto(''),at+600))};
 const ferma=()=>{if(!sospeso){sospeso=true;au.pause()}},ripiglia=()=>{if(sospeso){sospeso=false;if(parlando)au.play().catch(()=>prossima())}};
-const voce=l=>{l=l.filter(x=>x!='jett61_telefono'); /* 11.8 telefono al centro SOLO telefono unico (index), mai computer/ognuno/distanza *//* anche «trenta secondi» si mette in fila: nessuna frase saltata */const off=parlando?Math.max(0,((DUR[ora_]||3)-(au.currentTime||0))*1000)+coda.reduce((a,x)=>a+((DUR[x]||3)+.22)*1000,0):0;annunciaTesto(l,off);if(!opz().voce||!OSP&&!window.Tavolo&&document.hidden||uscito)return;lontani?.(l);if(LON)l.forEach(x=>audioURL(x));coda.push(...l);if(!parlando)prossima()};
+const voce=l=>{l=l.filter(x=>x!='jett61_telefono'); /* 11.8 telefono al centro SOLO telefono unico (index), mai computer/ognuno/distanza *//* anche «trenta secondi» si mette in fila: nessuna frase saltata */const off=parlando?Math.max(0,((DUR[ora_]||3)-(au.currentTime||0))*1000)+coda.reduce((a,x)=>a+((DUR[x]||3)+.22)*1000,0):0;annunciaTesto(l,off);if(!opz().voce||!OSP&&!window.Tavolo&&document.hidden||uscito)return;lontani?.(l);/* 19.5 a distanza, se la voce è rimasta indietro di molto, si riallinea: chi è chiamato lo sente in tempo */if(LON&&V?.dist&&V.fase=='notte'&&off>7000)coda=[];if(LON)l.forEach(x=>audioURL(x));coda.push(...l);if(!parlando)prossima()};
 /* chi è morto, chi era, e quando chiudere e aprire gli occhi si dice sempre, anche se qualcuno tocca «Avanti» */
 /* 6.3: Avanti non taglia niente, tutta la coda finisce prima */
 const tieni=()=>{};
@@ -3741,12 +3743,12 @@ const ospita=async()=>{
  /* apre la partita anche a chi è lontano */
  const accendi=async()=>{if(acceso)return;acceso=true;lonErr=false;const c=load('lupus-codice',null);codice=c&&Date.now()-c.q<864e5?c.c:'';if(!window.__lon)try{await new Promise((ok,no)=>{const x=document.createElement('script');x.src='lontano.js';x.onload=()=>{window.__lon=1;ok()};x.onerror=no;document.head.append(x)})}catch{acceso=false;lonErr=true;return ridis()}codice=codice||LONTANO.nuovo();store('lupus-codice',{q:Date.now(),c:codice});
   try{lon=await LONTANO.ospita(codice,(...a)=>window.__rete.evento(...a),()=>ridis())}catch{acceso=false;lonErr=true}ridis()};
- const LINKWEB='https://lupusborgo.pages.dev/ospite?v=194';
+ const LINKWEB='https://lupusborgo.pages.dev/ospite?v=195';
  const linkOspite=()=>LINKWEB+'&c='+codice;
  const invitoTesto=()=>`Vieni a giocare a Lupus al Borgo!\n\nTocca il link e poi «Entra al borgo»: si apre nel browser, senza scaricare nessuna app (Android e iPhone).\n${linkOspite()}\n\nOppure apri ${LINKWEB} e scrivi il codice: ${LONTANO.bello(codice)}`;
  const riqLon=()=>codice?`<h3>Invita gli altri</h3><p><b>Più semplice:</b> tocca «Condividi invito». Oppure fai <b>inquadrare il QR</b> con la fotocamera: si apre il gioco nel <b>browser</b>, senza scaricare l'app.</p>${qr(linkOspite())}<p class="cod">${LONTANO.bello(codice)}</p><p>Codice da dettare a chi scrive l'indirizzo a mano.</p><p>${lonErr?'<b>Collegamento non riuscito.</b> Controlla internet di questo telefono.':lon?.vivo?'Entrano coi dati mobili, anche seduti qui vicino. Serve solo internet.':'<b>Mi collego a internet…</b>'}${lonErr?btn('Riprova a collegarmi','lontano','r'):''}</p>`:'<h3>Un momento…</h3>';
  const modo=SOLO?'s':LONT?'l':'r';
- M=Motore({R,KEYS,MEST,auto,altro,stima,lista,annuncioMazzo,chiamateNotte,sum,VOLTI,FIGURE,pesca,FRASI,MIE,IL,finale,elenco,AZZ,scenaDi,CHIAVE,DIVENTA,GRUGNITI,CAUSA,varia,sere,bilancia,racconto,giudizio,vociRacconto},{nuovi:()=>[...tel].every(([c,t])=>typeof c!='string'||vers.get(t)>=194),ora:()=>Date.now(),caso:n=>{const m=Math.floor(4294967296/n)*n;let x;do x=crypto.getRandomValues(new Uint32Array(1))[0];while(x>=m);return x%n},
+ M=Motore({R,KEYS,MEST,auto,altro,stima,lista,annuncioMazzo,chiamateNotte,sum,VOLTI,FIGURE,pesca,FRASI,MIE,IL,finale,elenco,AZZ,scenaDi,CHIAVE,DIVENTA,GRUGNITI,CAUSA,varia,sere,bilancia,racconto,giudizio,vociRacconto},{nuovi:()=>[...tel].every(([c,t])=>typeof c!='string'||vers.get(t)>=195),ora:()=>Date.now(),caso:n=>{const m=Math.floor(4294967296/n)*n;let x;do x=crypto.getRandomValues(new Uint32Array(1))[0];while(x>=m);return x%n},
   invia(id,v){v.db=[...deb].map(peerDi);if(v.capo){mostra(v);musica();return}const c=conn(id);if(typeof c=='string'){DAINV.set(id,v);invT||=setTimeout(invVia,60)}else if(c!=null)spedisci(c,{v})},voce,dura:l=>opz().voce?dura(l)/(opz().rate||1):0,parla:()=>parlando,taglia(){coda=[];for(const c of tel.keys())if(typeof c=='string')spedisci(c,{s:['_taglia']})},basta(){},distanza:()=>LONT&&!VICINI,solo:()=>SOLO,lontani:()=>SOLO||LONT||[...tel.keys()].some(c=>typeof c=='string'),salva(t){store('lupus-tavolo',{q:Date.now(),t,m:modo,l:acceso})}});
  manda=m=>{if(m.a=='capo'&&m.k=='no'){const c=conn(m.c);if(c!=null)spedisci(c,{err:'Chi organizza ha detto di no.',corso:[]})}M.fai(io.t,m);if(m.a=='capo'&&['pausa','riprendi','opz'].includes(m.k)){m.k=='pausa'?ferma():m.k=='riprendi'?ripiglia():opz().voce||zitto();musica()}};
  ciao=(n,x)=>{const r=M.entra(io.t,n,true,x,volto);if(r.err||r.nome)return riceve(r);if(M.T.gi.length<2&&(SOLO||NBOT)){capo('bot',{d:1,n:1+(NBOT||7)})}};filo={torna(){lon?.torna()}};

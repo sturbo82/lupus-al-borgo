@@ -3379,7 +3379,9 @@ const log=(t,i,e)=>T.log.push([(['notte','alba','morti'].includes(T.fase)?'Notte
 const novizio=(x,p)=>conBot()&&T.notte==1&&!G()[x].bot&&p.noti?.[x]!==true;
 /* 17.8 da solo: «Dormi fino all'alba» finisce la frase in corso e salta le altre chiamate */
 const dorme=()=>T.dormi===T.notte&&!attori(corrente()).some(i=>!G()[i].bot)&&!(corrente()=='lupo'&&(colComputer()?bimba()>=0:T.deck?.bambina));
-const svegli=()=>G().filter(p=>!p.bot&&(p.on||p.capo));
+/* 19.5 una linea che cade un attimo (schermo spento, rete che salta) non fa perdere il turno: per un minuto e mezzo lo si aspetta fino alla fine del suo tempo. Chi esce davvero non blocca nessuno */
+const presente=p=>!!(p.on||p.capo||!p.via&&p.off&&H.ora()-p.off<90000);
+const svegli=()=>G().filter(p=>!p.bot&&presente(p));
  /* 17.9 il suo turno si sente sempre intero */
 const umani=()=>vivi().filter(i=>!G()[i].bot),conBot=()=>G().some(p=>p.bot),fra=(a,b)=>H.ora()+1000*(a+(b-a)*H.caso(1000)/1000);
 /* Regola Gabriele: i pulsanti sono USABILI mentre il narratore parla.
@@ -3484,7 +3486,7 @@ const decidi=()=>{const v=vivi().filter(i=>!T.indi.includes(i)),c=x=>v.filter(i=
 let ultimo=0;
 /* il branco decide solo all'unanimità dei collegati: un lupo scollegato non blocca
    ne' il Fatto ne' la preda (come passoFatto: scollegati non bloccano la notte) */
-const branco=()=>chi('lupo').filter(i=>{const q=G()[i];return q.on||q.capo||q.bot});
+const branco=()=>chi('lupo').filter(i=>{const q=G()[i];return q.bot||presente(q)});
 /* 19.0 chi di notte è stato guardato da chi può uccidere, e poi lasciato: lo saprà all'alba, solo sul suo telefono */
 const PERICOLO=['lupo','strega','civetta','cacciatore'],sfiora=(i,x)=>{const r=G()[i]?.r;if(x==null||x==i||!PERICOLO.includes(r)||!(T.fase=='notte'||T.fase=='cacciatore'))return;if(T.sfior?.g!=T.notte)T.sfior={g:T.notte,l:[]};T.sfior.l=T.sfior.l.filter(q=>q[0]!=x||q[1]!=r);T.sfior.l.push([x,r])},
  /* pochi per notte, sennò non fa più paura: due per i lupi (prima chi è stato davvero attaccato e si è salvato), uno per gli altri */
@@ -3495,7 +3497,7 @@ const TURNI=['sorelle','becchino','guardiano','civetta','sosia','strega','veggen
 const spiriti=()=>G().map((_,i)=>i).filter(i=>!G()[i].v&&!G()[i].bot);
 const deciso=()=>{const L=branco();return !L.length?H.ora()>=T.molle:L.every(i=>G()[i].ok)};
 /* hanno finito tutti: i vivi e anche fantasmi e zombi collegati */
-const fatti=()=>vivi().every(i=>G()[i].ok)&&spiriti().every(i=>G()[i].ok||!(G()[i].on||G()[i].capo));
+const fatti=()=>vivi().every(i=>G()[i].ok)&&spiriti().every(i=>G()[i].ok||!presente(G()[i]));
 /* tempo finito: vale la figura già toccata. I lupi sbranano solo se sono tutti d'accordo */
 const scaduta=()=>{const L=chi('lupo');if(L.some(i=>!G()[i].ok)){if(uniti())branco().forEach(i=>G()[i].ok=true);else{L.forEach(i=>{G()[i].sel=null;G()[i].ok=false});log('I lupi non hanno scelto la preda')}}
  vivi().forEach(i=>{const p=G()[i];if(!p.ok&&p.sel!=null&&['veggente','sosia'].includes(p.r))conferma(i)})};
@@ -3516,7 +3518,7 @@ const svelta=()=>T.opz.breve||dorme();
 const pausaOra=()=>T.passo+1<T.fila.length?chiama(T.passo+1):avanti(); /* 8.0: nessuna pausa 10s, Fatto -> subito successivo */
 const passoFatto=()=>{const A=attori(corrente());
  /* chi e' scollegato non blocca; i bot premono Fatto da soli (macchine) */
- return A.every(i=>{const p=G()[i];return p.ok&&p.letto||!p.bot&&!p.on&&!p.capo})};
+ return A.every(i=>{const p=G()[i];return p.ok&&p.letto||!p.bot&&!presente(p)})};
 const scadutaPasso=()=>{const k=corrente(),A=attori(k);
  if(k=='lupo'){if(!A.every(i=>G()[i].ok)){if(uniti())A.forEach(i=>{G()[i].ok=true;G()[i].letto=G()[i].bot});else{A.forEach(i=>{G()[i].sel=null;G()[i].ok=true;G()[i].letto=true});log('I lupi non hanno scelto la preda')}}}
  else A.forEach(i=>{const p=G()[i];if(p.ok)return;if(p.v&&k==p.r&&p.sel!=null&&p.sel>=0&&['veggente','sosia','guardiano','civetta'].includes(p.r))conferma(i);else{p.ok=true;p.letto=true}}); /* spiriti: nome toccato senza Guarda/Annusa non attiva il ruolo da vivo (veggente morto non scruta) */
@@ -3531,7 +3533,7 @@ const notteBattito=o=>{if(parla())return;
  if(T.momento=='letto'){if(passoFatto())return chiudeOra();T.lettoDa??=o;if(o-T.lettoDa>=8000){attori(corrente()).forEach(i=>{G()[i].ok=true;G()[i].letto=true});return chiudeOra()}return} /* Fatto, ma watchdog 8s dopo timer 0: mai partita bloccata */
  if(T.momento=='chiude'){if(T.dormi===T.notte||T.opz.breve)return pausaOra();T.momento='pausa';T.dopo=o+2500;H.salva(T);tutti();return}
  if(T.momento=='pausa'&&(o>=(T.dopo||0)||T.dormi===T.notte))return pausaOra()}; /* stati salvati 7.x in pausa: avanti subito */
-const rilevante=q=>q.bot||q.on||q.capo; /* scollegato non blocca, come di notte */
+const rilevante=q=>q.bot||presente(q); /* scollegato non blocca, come di notte */
 const completa=()=>T.fase=='carte'?G().filter(rilevante).every(q=>q.ok):['voto','scelta'].includes(T.fase)?votanti().filter(x=>rilevante(G()[x])).every(x=>G()[x].ok):T.fase=='cacciatore'?T.caccia!=null&&(!rilevante(G()[T.caccia])||G()[T.caccia].ok):false; /* 8.1: tutti i collegati hanno scelto/votato -> avanti subito; scelta senza votanti decide subito (pari) */
 const passa=()=>{if(!parla())return avanti();T.salta=true;H.salva(T);tutti()};
 let parlava=false;const battito=()=>{if(T.pausa||!inGioco())return;const o=H.ora(),f0=T.fase,n0=T.notte;if(parlava&&!parla())tutti();parlava=parla();
@@ -3546,7 +3548,7 @@ macchine(o);if(T.pausa||T.fase!=f0||T.notte!=n0)return;
  if(!parla()&&completa())return avanti(); /* voto/scelta/carte/cacciatore completi anche se l'ultimo si e' scollegato */
  if(T.fin==null)return;
  if(T.fase=='parla'&&!T.trenta&&T.fin-o<=30500){T.trenta=true;voce(['trenta'])}
- if(o>=T.fin&&!parla()){if(['morti','rogo','colpo','parla'].includes(T.fase)&&o<T.fin+15000&&!finito()&&G().some((p,i)=>!p.v&&p.spirito&&!p.spiritoVisto&&!p.bot&&(p.on||p.capo)))return; /* watchdog prima volta morti */ /* prima volta fantasma/zombi: aspetta il Fatto */return avanti()}};
+ if(o>=T.fin&&!parla()){if(['morti','rogo','colpo','parla'].includes(T.fase)&&o<T.fin+15000&&!finito()&&G().some((p,i)=>!p.v&&p.spirito&&!p.spiritoVisto&&!p.bot&&presente(p)))return; /* watchdog prima volta morti */ /* prima volta fantasma/zombi: aspetta il Fatto */return avanti()}};
 
 /* ---- giocatori del computer ----
  Decidono solo da ciò che vedrebbero sul loro telefono (vista) e da ciò che è stato detto in piazza (T.chat): non barano. */
@@ -3617,7 +3619,7 @@ const mortoBot=(i,p)=>{const fin=vivi().length<=5,gia=new Set((T.indizi||[]).fil
  if(t!=null){fai(p.id,{a:'indizio',i:t,verso:'lupo'});return true}return false}; /* 14.0 fantasma: sospetto tra i vivi o niente; zombi: accusa un innocente per confondere */
 const macchine=o=>{const f=T.fase,g=T.notte,P=G();if(!conBot())return;if(parla()&&!['parla','voto','scelta'].includes(f))return; /* 12.6 in discussione/voto i bot agiscono subito, anche sotto la voce */
  /* i lupi del computer seguono la scelta dei compagni umani; tra loro seguono il primo */
- if(f=='notte'&&corrente()=='lupo'){if(!parla()&&T.momento=='sceglie'&&!T.pick.sp)P.forEach((p,i)=>{if(p.bot&&spiabile(i)&&!p.provato){p.provato=T.notte;const d=H.caso(100);if(d<80&&spia(i,d<45?1:d<65?2:3)){H.salva(T);tutti()}}else if(p.provato&&p.provato!=T.notte)p.provato=0});const L=chi('lupo'),U=L.filter(i=>!P[i].bot&&(P[i].on||P[i].capo)),B=L.filter(i=>P[i].bot);
+ if(f=='notte'&&corrente()=='lupo'){if(!parla()&&T.momento=='sceglie'&&!T.pick.sp)P.forEach((p,i)=>{if(p.bot&&spiabile(i)&&!p.provato){p.provato=T.notte;const d=H.caso(100);if(d<80&&spia(i,d<45?1:d<65?2:3)){H.salva(T);tutti()}}else if(p.provato&&p.provato!=T.notte)p.provato=0});const L=chi('lupo'),U=L.filter(i=>!P[i].bot&&presente(P[i])),B=L.filter(i=>P[i].bot);
   if(U.length&&B.length){const sc=U.map(i=>P[i].sel).filter(x=>x!=null),x=sc.length?sc.sort((a,b)=>sc.filter(q=>q==b).length-sc.filter(q=>q==a).length)[0]:null;let m=false;if(x!=null)B.forEach(b=>{if(P[b].sel!==x&&!P[b].ok&&o>=(P[b].quando||0)){P[b].sel=x;m=true}});if(m){H.salva(T);tutti()}}
   else if(B.length>1)B.slice(1).forEach(b=>{if(!P[b].ok)P[b].sel=P[B[0]].sel})}
  const rogoIeri=T.giorni.length?T.giorni[T.giorni.length-1].rogo:null,becchinoAtteso=f=='parla'&&rogoIeri!=null?P.findIndex((q,i)=>q.bot&&q.v&&q.r=='becchino'&&q.noti[rogoIeri]!=null&&!T.chat.some(c=>c.i==i&&c.k=='fu'&&c.x==rogoIeri)):null;
@@ -3697,12 +3699,12 @@ const vista=id=>{const i=G().findIndex(p=>p.id==id),p=G()[i],f=T.fase,o=T.pausa|
  if(f=='fine'){V.win=T.win;V.storia=T.storia;V.racc=T.racc||[];V.log=T.log;V.gi.forEach((q,x)=>{const g=G()[x];Object.assign(q,{r:g.r,o:g.o,m:g.m,z:g.v?null:g.spirito,vince:T.win=='umano'?(g.v?!['lupo','servo','volpe','giullare'].includes(g.r):g.spirito!='zombi'):T.win=='lupo'?(g.v?['lupo','servo'].includes(g.r):g.spirito=='zombi'):g.r==T.win})});
   V.giud=giudizio(G())}
  return V};
-const tutti=()=>{sistemaFigure();G().forEach(p=>!p.bot&&(p.on||p.capo)&&H.invia(p.id,vista(p.id)))};
+const tutti=()=>{sistemaFigure();G().forEach(p=>!p.bot&&presente(p)&&H.invia(p.id,vista(p.id)))};
 
 /* ---- messaggi dei telefoni ---- */
 const nomeOk=(n,id)=>{n=[...(typeof n=='string'?n:'').replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Co}\u115f\u1160\u3164\uffa0\u2800]/gu,'').trim().replace(/\s+/g,' ')].slice(0,12).join('').trim();if(!n)return[null,'Scrivi il tuo nome.'];if(G().some(p=>!p.bot&&p.id!=id&&p.n.toLowerCase()==n.toLowerCase()))return[null,'Questo nome è già preso.'];return[n]};
 const entra=(id,n,capo,senza,b)=>{sistemaFigure();const p=G().find(q=>q.id==id);
- if(p){p.on=true;if(n&&['sala','fine'].includes(T.fase)){const[x,e]=nomeOk(n,id);if(e)return{err:e};p.n=x}H.salva(T);tutti();return{ok:1}}
+ if(p){p.on=true;p.via=0;p.off=0;/* rientrato nel suo turno: ha almeno 25 secondi */if(T.fase=='notte'&&p.v&&corrente()==p.r&&T.momento=='sceglie'&&!p.ok){const m=H.ora()+25000;if(T.scade<m){T.durata+=m-T.scade;T.scade=T.molle=T.fin=m}}if(n&&['sala','fine'].includes(T.fase)){const[x,e]=nomeOk(n,id);if(e)return{err:e};p.n=x}H.salva(T);tutti();return{ok:1}}
  if(inGioco()||T.fase=='fine'&&!capo)return{err:'La partita è già cominciata.',corso:G().map((q,i)=>({i,n:q.n,on:!!q.on||!!q.capo})).filter(q=>!q.on)};
  const presi=G().filter(q=>!q.bot).map(q=>q.b);if(!n&&!senza)return{nome:1,presi};if(G().length>=24&&conBot())G().splice(G().findLastIndex(q=>q.bot),1);if(G().length>=24)return{err:'Siete già in 24.',presi};
  const scelto=Number.isInteger(b)&&!!VOLTI[b];if(!scelto){const l=FIGURE.filter(i=>!presi.includes(i));b=l[H.caso(l.length)]}
@@ -3714,7 +3716,7 @@ const rifai=()=>{if(T.modo!='mano')T.deck=null;mazzo();senzaBecchino()};
 const volto=()=>{const l=FIGURE.filter(i=>!G().some(q=>q.b==i||q.n.toLowerCase()==VOLTI[i].toLowerCase()));return l[H.caso(l.length)]};
 const cedi=(b,n)=>G().forEach(q=>{if(q.bot&&(q.b==b||q.n.toLowerCase()==n.toLowerCase())){q.b=q.n='';let v;do v=volto();while(v==b||VOLTI[v].toLowerCase()==n.toLowerCase());q.b=v;q.n=VOLTI[v]}});
 const botPiu=()=>{if(G().length>=24)return;const b=volto();G().push({id:'bot'+T.cont++,b,n:VOLTI[b],on:true,bot:true,sosp:[],sa:[],v:true,figOk:true})};
-const esce=id=>{const p=G().find(q=>q.id==id);if(p){p.on=false;tutti()}};
+const esce=id=>{const p=G().find(q=>q.id==id);if(p){p.on=false;p.off=H.ora();H.salva(T);tutti()}};
 /* rientro da un altro telefono: serve il sì di chi organizza */
 const rientra=(nuovo,i)=>{const p=G()[i];if(!p||p.on||p.capo)return;T.rich=T.rich.filter(x=>x.c!=nuovo);T.rich.push({c:nuovo,id:p.id});tutti()};
 const fai=(id,m)=>{const i=G().findIndex(p=>p.id==id),p=G()[i];if(!p||!m||typeof m!='object')return;for(const k in m)if(m[k]&&typeof m[k]=='object'&&!p.capo)return;/* pulsanti usabili mentre il narratore parla */const c=T.pausa?null:compito(i);
@@ -3742,7 +3744,7 @@ const fai=(id,m)=>{const i=G().findIndex(p=>p.id==id),p=G()[i];if(!p||!m||typeof
  if(m.k=='risp'){const x=accusaDi(i);if(x==null||!RISPOSTE[m.n])return;p.dette=(p.dette||0)+1;const q=G()[x];if(q.bot){q.parole=Math.max(1,q.parole||0);q.prox=H.ora()+1500;if(m.n==2)q.risponde=i;else q.replica=i}if(m.n==2)dico(i,'acc',x,null,RISPOSTE[2]);else dico(i,'io',null,null,RISPOSTE[m.n].replaceAll('{x}',q.n)).risp=1;break}const a=m.k=='acc'||m.k=='dif';if(a&&(!vivi().includes(m.i)||m.i==i)||!a&&(m.k!='sono'||!KEYS.includes(m.r)||m.r=='lupo'))return;p.dette=(p.dette||0)+1;if(a&&G()[m.i].bot){const q=G()[m.i];q.parole=Math.max(1,q.parole||0);q.prox=H.ora()+1200;q.risponde=i}/* 17.8 chi è nominato risponde subito */dico(i,m.k,a?m.i:null,a?null:m.r,a?(m.k=='acc'?'Accuso {x}.':'Di {x} mi fido.'):m.r=='paesano'?'Sono un semplice paesano.':`Il mio ruolo: ${R[m.r][0]}.`);break}
  case'finito':if(T.fase!='difesa'||T.indi[T.di]!=i||T.pausa)return;return passa();
  case'fig':if(!['sala','fine'].includes(T.fase)||!Number.isInteger(m.b)||!VOLTI[m.b]||G().some(q=>q!=p&&!q.bot&&q.b==m.b))return;cedi(m.b,p.n==VOLTI[p.b]?VOLTI[m.b]:p.n);if(p.n==VOLTI[p.b]&&!G().some(q=>q!=p&&q.n.toLowerCase()==VOLTI[m.b].toLowerCase()))p.n=VOLTI[m.b];p.b=m.b;p.figOk=true;break;
- case'esci':if(T.fase=='sala'&&!p.capo){G().splice(i,1);rifai()}break;
+ case'esci':if(T.fase=='sala'&&!p.capo){G().splice(i,1);rifai()}else p.via=1;break;
  case'capo':if(!p.capo)return;return capo(m);
  default:return}
  if(T.fase=='notte'&&['chiama','sceglie','letto'].includes(T.momento)&&!parla()&&passoFatto()&&H.ora()>=(T.momento=='sceglie'?T.minimo||0:0))return chiudeOra(); /* Fatto subito: chiudi occhi senza aspettare il battito */
@@ -3762,7 +3764,7 @@ const capo=m=>{const d=T.deck;switch(m.k){
  case'altri':if(G().length>3){T.deck=altro(G().length,T.deck);T.modo='altri'}break;
  case'ruolo':if(T.fase!='sala'||!d||m.r=='paesano'||!KEYS.includes(m.r))return;T.modo='mano';d[m.r]=Math.max(m.r=='lupo'?1:0,Math.min(m.r=='lupo'?8:m.r=='sorelle'?2:1,(d[m.r]||0)+m.d*(m.r=='sorelle'?2:1)));d.paesano=G().length-sum(d);break;
  case'opz':if(m.o in OPZ)T.opz[m.o]=m.v;if(m.o=='reveal'&&!m.v&&T.fase=='sala'&&T.modo=='auto'){T.deck=null;mazzo()}break;
- case'si':{const x=T.rich.find(q=>q.c==m.c);T.rich=T.rich.filter(q=>q.c!=m.c);const q=x&&G().find(g=>g.id==x.id);if(q&&!q.on){q.id=m.c;q.on=true}else tutti()}break;
+ case'si':{const x=T.rich.find(q=>q.c==m.c);T.rich=T.rich.filter(q=>q.c!=m.c);const q=x&&G().find(g=>g.id==x.id);if(q&&!q.on){q.id=m.c;q.on=true;q.via=q.off=0}else tutti()}break;
  case'no':T.rich=T.rich.filter(q=>q.c!=m.c);break}
  senzaBecchino();H.salva(T);tutti()};
 return{entra,esce,fai,rientra,battito,vista,tutti,get T(){return T},carica(s){T=s;sistemaFigure();if(T.deck)T.deck=Object.fromEntries(Object.entries(T.deck).filter(([k])=>KEYS.includes(k)));if((T.gi||[]).some(q=>q.r&&!R[q.r])){T.fase='sala';T.deck=null;T.pick={};(T.gi||[]).forEach(q=>{q.r=q.o=null;q.v=true;q.ok=false})}T.opz={...OPZ,...T.opz};if(T.scopre){delete T.scopre;T.opz.reveal=false} /* 18.1 tavoli aperti con la 18.0 */if(!T.v39){T.v39=1;T.opz.reveal=false;T.opz.notte=OPZ.notte}T.rich=[];T.minimo??=0;T.molle??=0;T.chat??=[];T.vitt??=[];T.storie??={};T.indizi??=[...(T.sguardi||[]).map(q=>({...q,tipo:'fantasma'})),...(T.grugniti||[]).map(q=>({...q,tipo:'zombi'}))];delete T.aldila;delete T.grugniti;delete T.sguardi;T.detti??={};G().forEach(p=>p.on=!!p.capo||!!p.bot);if(inGioco()&&!T.pausa)T.pausa=H.ora()},opz:o=>{T.opz={...OPZ,...o}}}};
@@ -3782,7 +3784,7 @@ const I={x:'<path d="M6 6l12 12M18 6L6 18"/>',pause:'<path d="M9 5v14M15 5v14"/>
 const ic=(n,l,a)=>`<button class="ic" aria-label="${l}" data-a="${a}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg></button>`;
 const btn=(t,a,c='',o='')=>`<button class="b ${c}" data-a="${a}" ${o}>${t}</button>`;
 /* 17.8 quello che ha visto la Bambina, o il mattarello della Nonna: piccolo e solo sul suo schermo. I rintocchi li leggono tutti */
-let cuoreT=0;
+let cuoreT=0,mioTurno='';
 /* 19.0 «sono passati da te»: lo vede solo chi è stato davvero guardato di notte da chi può uccidere. La figura resta la stessa per tutta l'alba */
 const PASSATO={lupo:[['s_lupo1','Un lupo ti ha scrutato','Era alla tua porta. Poi se n\'è andato.'],['s_lupo2','Un lupo ti ha annusato','Dormivi. Stanotte ha cercato altrove.'],['s_lupo3','Due occhi su di te','Il branco ha pensato a te. Poi ha cambiato idea.']],strega:[['s_strega','La Strega ti ha fissato','La goccia era già pronta. L\'ha tenuta per sé.']],civetta:[['s_civetta','La Civetta era da te','Ti ha guardato a lungo, in silenzio.']],cacciatore:[['s_caccia','Eri nel mirino','Il Cacciatore ha puntato te. Poi ha spostato il tiro.']]};
 const PASS=()=>{const l=PASSATO[V.passato];return l[((V.notte||1)+V.io)%l.length]};
@@ -3906,6 +3908,8 @@ const mostra=v=>{const f=()=>{V=v;if(chiave.startsWith('scegli')&&act.volto&&['s
  /* la mano fredda: un brivido leggerissimo, solo per chi è toccato */
  /* 19.0 mentre i lupi scelgono il cuore batte su tutti i telefoni, allo stesso modo: nessuno capisce chi è sveglio */
  if(v.cuore&&!v.pausa){if(!cuoreT){const b=()=>{try{navigator.vibrate?.([45,110,70])}catch{}};b();cuoreT=setInterval(b,1100)}}else if(cuoreT){clearInterval(cuoreT);cuoreT=0}
+ /* 19.5 a distanza il telefono vibra quando tocca a te: nessuno è lì a sentirlo */
+ {const t=v.dist&&v.fase=='notte'&&v.vivo&&v.az&&!v.az.dorme&&!v.az.ok?v.notte+v.r:'';if(t&&t!=mioTurno)try{navigator.vibrate?.([220,120,220])}catch{}mioTurno=t}
  if(v.brivido&&!V0brivido)try{navigator.vibrate?.([25,60,25])}catch{}V0brivido=!!v.brivido;
  micApplica();if(MIC.on)micCollega();D[v.fase]();document.body.classList.toggle('bimba',v.fase=='notte'&&v.r=='bambina'&&v.vivo);if(v.pausa&&!v.capo&&!dlg.innerHTML)pop('<h2 data-pausa>In pausa</h2><p>Riprende chi organizza.</p>');if(!v.pausa&&dlg.querySelector('[data-pausa]'))shut();
  if(v.rich?.length&&!dlg.innerHTML){const x=v.rich[0];pop(`<h2 data-tieni>${esc(v.gi[x.i].n)} rientra</h2><p>Qualcuno chiede di continuare come ${esc(v.gi[x.i].n)} da un altro telefono. Controlla che sia davvero lui.</p>${btn('Sì, fallo rientrare','si:'+x.c,'r')}${btn('No','no:'+x.c)}`)}};
@@ -3939,7 +3943,7 @@ window.__back=()=>{if(dlg.querySelector('[data-a=altrafig]')){A.altrafig();retur
 /* ================= telefono ospite ================= */
 if(LON){
  const dico=t=>filoTesto(t||'');let L=null,visto=false;const t0=Date.now();
- ciao=(n,x)=>L?.manda({a:'ciao',t:io.t,n:n||'',x:x?1:0,b:volto,w:194,e:VOLFISSO?1:0});manda=m=>L?.manda(m);filo={torna(){L?.torna()}};
+ ciao=(n,x)=>L?.manda({a:'ciao',t:io.t,n:n||'',x:x?1:0,b:volto,w:195,e:VOLFISSO?1:0});manda=m=>L?.manda(m);filo={torna(){L?.torna()}};
  fuori('Cerco la partita…');
  const guasto=t=>{dico('');draw('ko','<h2>Non riesco a entrare</h2>',`<div class="pa"><p>${t}</p></div>`,btn('Riprova','ricarica','r'))};const avvia=async()=>{try{L=await LONTANO.entra(LON,m=>riceve(m),su=>{if(su){clearTimeout(window.__giu);dico('');visto=true;ciao(V?io.n:'')}else{dico('Mi ricollego…');clearTimeout(window.__giu);window.__giu=setTimeout(()=>dico('Chi organizza non risponde. Aspettate: si riprende quando riapre l\'app.'),25000)}});L.torna()}catch{guasto('Questo telefono non riesce a collegarsi. Aggiorna il telefono e riprova.')}};/* 9.0: pagina ospiti singola su GitHub: lontano.js è già incorporato, non ricaricarlo (404) */if(typeof LONTANO!='undefined')avvia();else{const s=document.createElement('script');s.src='lontano.js';s.onerror=()=>guasto('La pagina non si è caricata bene. Controlla internet e riprova.');s.onload=avvia;document.head.append(s)}
  setInterval(()=>{if(visto||!L||Date.now()-t0<9000)return;dico(L.rete()?'Non trovo la partita. Chi ti ha invitato deve tenere l\'app aperta. Controlla anche il codice.':'Serve internet: accendi i dati o il Wi‑Fi.')},2000);
@@ -3951,7 +3955,7 @@ else if(!OSP){
   q.onmessage=e=>{ult=Date.now();if(q!==ws)return;try{riceve(JSON.parse(e.data))}catch(x){console.error(x)}};
   q.onclose=()=>{if(q!==ws)return;giro++;if(giro>1){filoTesto(giro>5?'Non trovo più la partita. Inquadra di nuovo il primo codice, quello del Wi-Fi. Se non basta, spegni i dati mobili.':'Mi ricollego…')}tm=setTimeout(apri,Math.min(4000,400*giro))}};
  manda=m=>{if(ws?.readyState==1)ws.send(JSON.stringify(m))};
- ciao=(n,x)=>manda({a:'ciao',t:io.t,n:n||'',x:x?1:0,b:volto,w:194,e:VOLFISSO?1:0});
+ ciao=(n,x)=>manda({a:'ciao',t:io.t,n:n||'',x:x?1:0,b:volto,w:195,e:VOLFISSO?1:0});
  filo={torna(){if(!ws||ws.readyState>1||Date.now()-ult>9000){try{ws.onclose=null;ws.close()}catch{}apri()}}};
  setInterval(()=>{if(!document.hidden&&ws?.readyState==1&&Date.now()-ult>15000)filo.torna()},3000);
  fuori('Entro nella partita…');apri();
@@ -3982,7 +3986,7 @@ const annunciaTesto=(l,off=0)=>{const F=$('#filo');if(!F)return;let at=off,ingio
  if(txt)bannerT.push(setTimeout(()=>{if(txt!='Chiudete gli occhi'||!V||V.fase=='notte')filoTesto(txt)},at));at+=d+220}
  bannerT.push(setTimeout(()=>filoTesto(''),at+600))};
 const ferma=()=>{if(!sospeso){sospeso=true;au.pause()}},ripiglia=()=>{if(sospeso){sospeso=false;if(parlando)au.play().catch(()=>prossima())}};
-const voce=l=>{l=l.filter(x=>x!='jett61_telefono'); /* 11.8 telefono al centro SOLO telefono unico (index), mai computer/ognuno/distanza *//* anche «trenta secondi» si mette in fila: nessuna frase saltata */const off=parlando?Math.max(0,((DUR[ora_]||3)-(au.currentTime||0))*1000)+coda.reduce((a,x)=>a+((DUR[x]||3)+.22)*1000,0):0;annunciaTesto(l,off);if(!opz().voce||!OSP&&!window.Tavolo&&document.hidden||uscito)return;lontani?.(l);if(LON)l.forEach(x=>audioURL(x));coda.push(...l);if(!parlando)prossima()};
+const voce=l=>{l=l.filter(x=>x!='jett61_telefono'); /* 11.8 telefono al centro SOLO telefono unico (index), mai computer/ognuno/distanza *//* anche «trenta secondi» si mette in fila: nessuna frase saltata */const off=parlando?Math.max(0,((DUR[ora_]||3)-(au.currentTime||0))*1000)+coda.reduce((a,x)=>a+((DUR[x]||3)+.22)*1000,0):0;annunciaTesto(l,off);if(!opz().voce||!OSP&&!window.Tavolo&&document.hidden||uscito)return;lontani?.(l);/* 19.5 a distanza, se la voce è rimasta indietro di molto, si riallinea: chi è chiamato lo sente in tempo */if(LON&&V?.dist&&V.fase=='notte'&&off>7000)coda=[];if(LON)l.forEach(x=>audioURL(x));coda.push(...l);if(!parlando)prossima()};
 /* chi è morto, chi era, e quando chiudere e aprire gli occhi si dice sempre, anche se qualcuno tocca «Avanti» */
 /* 6.3: Avanti non taglia niente, tutta la coda finisce prima */
 const tieni=()=>{};
@@ -4127,12 +4131,12 @@ const ospita=async()=>{
  /* apre la partita anche a chi è lontano */
  const accendi=async()=>{if(acceso)return;acceso=true;lonErr=false;const c=load('lupus-codice',null);codice=c&&Date.now()-c.q<864e5?c.c:'';if(!window.__lon)try{await new Promise((ok,no)=>{const x=document.createElement('script');x.src='lontano.js';x.onload=()=>{window.__lon=1;ok()};x.onerror=no;document.head.append(x)})}catch{acceso=false;lonErr=true;return ridis()}codice=codice||LONTANO.nuovo();store('lupus-codice',{q:Date.now(),c:codice});
   try{lon=await LONTANO.ospita(codice,(...a)=>window.__rete.evento(...a),()=>ridis())}catch{acceso=false;lonErr=true}ridis()};
- const LINKWEB='https://lupusborgo.pages.dev/ospite?v=194';
+ const LINKWEB='https://lupusborgo.pages.dev/ospite?v=195';
  const linkOspite=()=>LINKWEB+'&c='+codice;
  const invitoTesto=()=>`Vieni a giocare a Lupus al Borgo!\n\nTocca il link e poi «Entra al borgo»: si apre nel browser, senza scaricare nessuna app (Android e iPhone).\n${linkOspite()}\n\nOppure apri ${LINKWEB} e scrivi il codice: ${LONTANO.bello(codice)}`;
  const riqLon=()=>codice?`<h3>Invita gli altri</h3><p><b>Più semplice:</b> tocca «Condividi invito». Oppure fai <b>inquadrare il QR</b> con la fotocamera: si apre il gioco nel <b>browser</b>, senza scaricare l'app.</p>${qr(linkOspite())}<p class="cod">${LONTANO.bello(codice)}</p><p>Codice da dettare a chi scrive l'indirizzo a mano.</p><p>${lonErr?'<b>Collegamento non riuscito.</b> Controlla internet di questo telefono.':lon?.vivo?'Entrano coi dati mobili, anche seduti qui vicino. Serve solo internet.':'<b>Mi collego a internet…</b>'}${lonErr?btn('Riprova a collegarmi','lontano','r'):''}</p>`:'<h3>Un momento…</h3>';
  const modo=SOLO?'s':LONT?'l':'r';
- M=Motore({R,KEYS,MEST,auto,altro,stima,lista,annuncioMazzo,chiamateNotte,sum,VOLTI,FIGURE,pesca,FRASI,MIE,IL,finale,elenco,AZZ,scenaDi,CHIAVE,DIVENTA,GRUGNITI,CAUSA,varia,sere,bilancia,racconto,giudizio,vociRacconto},{nuovi:()=>[...tel].every(([c,t])=>typeof c!='string'||vers.get(t)>=194),ora:()=>Date.now(),caso:n=>{const m=Math.floor(4294967296/n)*n;let x;do x=crypto.getRandomValues(new Uint32Array(1))[0];while(x>=m);return x%n},
+ M=Motore({R,KEYS,MEST,auto,altro,stima,lista,annuncioMazzo,chiamateNotte,sum,VOLTI,FIGURE,pesca,FRASI,MIE,IL,finale,elenco,AZZ,scenaDi,CHIAVE,DIVENTA,GRUGNITI,CAUSA,varia,sere,bilancia,racconto,giudizio,vociRacconto},{nuovi:()=>[...tel].every(([c,t])=>typeof c!='string'||vers.get(t)>=195),ora:()=>Date.now(),caso:n=>{const m=Math.floor(4294967296/n)*n;let x;do x=crypto.getRandomValues(new Uint32Array(1))[0];while(x>=m);return x%n},
   invia(id,v){v.db=[...deb].map(peerDi);if(v.capo){mostra(v);musica();return}const c=conn(id);if(typeof c=='string'){DAINV.set(id,v);invT||=setTimeout(invVia,60)}else if(c!=null)spedisci(c,{v})},voce,dura:l=>opz().voce?dura(l)/(opz().rate||1):0,parla:()=>parlando,taglia(){coda=[];for(const c of tel.keys())if(typeof c=='string')spedisci(c,{s:['_taglia']})},basta(){},distanza:()=>LONT&&!VICINI,solo:()=>SOLO,lontani:()=>SOLO||LONT||[...tel.keys()].some(c=>typeof c=='string'),salva(t){store('lupus-tavolo',{q:Date.now(),t,m:modo,l:acceso})}});
  manda=m=>{if(m.a=='capo'&&m.k=='no'){const c=conn(m.c);if(c!=null)spedisci(c,{err:'Chi organizza ha detto di no.',corso:[]})}M.fai(io.t,m);if(m.a=='capo'&&['pausa','riprendi','opz'].includes(m.k)){m.k=='pausa'?ferma():m.k=='riprendi'?ripiglia():opz().voce||zitto();musica()}};
  ciao=(n,x)=>{const r=M.entra(io.t,n,true,x,volto);if(r.err||r.nome)return riceve(r);if(M.T.gi.length<2&&(SOLO||NBOT)){capo('bot',{d:1,n:1+(NBOT||7)})}};filo={torna(){lon?.torna()}};

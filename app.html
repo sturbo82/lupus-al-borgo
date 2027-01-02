@@ -487,10 +487,10 @@ const racconto=(w,g,vitt,roghi,ex={})=>{const m=ex.m||{},q=[],ok=i=>i!=null&&g[i
 scenaFine=im=>{const g=!/^n_|_n$/.test(im);document.body.className=g?'day':'';sfondo(document.querySelector(g?'#sky i':'#sky'),`img/${im}.webp`)};
 /* il quadro in corso: volto grande e poche parole, la scena resta tutta visibile */
 /* 17.7 la Bambina non viene mai chiamata: a occhi chiusi, mentre i lupi sono svegli, tiene il dito in un punto qualsiasi del suo schermo.
-   2 secondi = tre figure (una è un lupo), 4 = due e i lupi sanno che qualcuno sbircia, 7 = il lupo, ma i lupi vedono tre figure e una è lei. Legge tutto all'alba */
-const SBIRCIA=[0,2,4,7],SBIRCIA_TXT=['<b>2 secondi:</b> tre figure, una è un lupo','<b>4 secondi:</b> due figure, ma i lupi sanno che qualcuno sbircia','<b>7 secondi:</b> il lupo, ma i lupi vedono tre figure e una sei tu'];
+   2 secondi = tre figure (una è un lupo), 4 = due e i lupi sanno che qualcuno sbircia, 7 = il lupo, ma i lupi scoprono lei. Legge tutto all'alba */
+const SBIRCIA=[0,2,4,7],SBIRCIA_TXT=['<b>2 secondi:</b> tre figure, una è un lupo','<b>4 secondi:</b> due figure, ma i lupi sanno che qualcuno li spia','<b>7 secondi:</b> il lupo, ma i lupi scoprono chi sei'];
 const sbircia=(liv,io,vivi,lupi,caso,pr)=>{const mesc=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=caso(i+1);[a[i],a[j]]=[a[j],a[i]]}return a},no=mesc(vivi.filter(i=>i!=io&&!lupi.includes(i))),l=pr?pr.lupo:mesc(lupi)[0],f=pr?pr.figs.filter(x=>x!=l):no;
- return{liv,lupo:l,figs:l==null?[]:mesc([l,...f.slice(0,3-liv)]),tra:liv==3?mesc([io,...no.slice(0,2)]):[]}};
+ return{liv,lupo:l,figs:l==null?[]:mesc([l,...f.slice(0,3-liv)]),tra:liv==3?[io]:[]}};
 const NOMI_E=l=>l.length<2?l.join(''):l.slice(0,-1).join(', ')+' e '+l[l.length-1];
 const SPIA=(s,nome)=>!s||s.liv<2?'':s.liv==2?'Attenti: qualcuno sta sbirciando dalla finestra.':'Qualcuno vi ha visti: è tra '+NOMI_E(s.tra.map(nome))+'.';
 /* 17.6 cronaca: perché la preda si salva e perché la partita finisce */

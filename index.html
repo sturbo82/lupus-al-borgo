@@ -317,6 +317,9 @@ html,body{-webkit-touch-callout:none}#mid{-webkit-user-select:none;user-select:n
 #micbtn.corto small{display:none}
 body.bimba,body.bimba *{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .sveglio{display:grid;justify-items:center;gap:4px;margin:26px auto 0;padding:14px 22px;background:rgba(9,32,40,.88);border:2px solid #e0a93a;border-radius:18px;color:#f5ead0;animation:sve .8s both}.sveglio img{width:min(38vw,150px);aspect-ratio:1;object-fit:cover;border-radius:14px}.sveglio b{font-size:26px}.sveglio small{font-size:16px}@keyframes sve{from{opacity:0;transform:scale(.94)}}
+.lupi-su{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;z-index:3}.lupi-su .branco{justify-content:flex-start}
+.allerta{display:flex;align-items:center;gap:8px;background:#b3261e;color:#fff;border:2px solid #ffd9b0;border-radius:14px;padding:6px 12px;min-height:52px;animation:allerta .5s ease-in-out 4 alternate}.allerta svg{width:38px}.allerta span{display:grid}.allerta b{font-size:18px;line-height:1.1}.allerta small{font-size:15px}.allerta.presa{background:#7d1510}@keyframes allerta{to{transform:scale(1.07)}}
+@media(prefers-reduced-motion:reduce){.allerta{animation:none}}
 
 
 #app{padding-top:max(12px,env(safe-area-inset-top));padding-bottom:max(16px,env(safe-area-inset-bottom))}
@@ -569,10 +572,10 @@ const racconto=(w,g,vitt,roghi,ex={})=>{const m=ex.m||{},q=[],ok=i=>i!=null&&g[i
 scenaFine=im=>{const g=!/^n_|_n$/.test(im);document.body.className=g?'day':'';sfondo(document.querySelector(g?'#sky i':'#sky'),`img/${im}.webp`)};
 /* il quadro in corso: volto grande e poche parole, la scena resta tutta visibile */
 /* 17.7 la Bambina non viene mai chiamata: a occhi chiusi, mentre i lupi sono svegli, tiene il dito in un punto qualsiasi del suo schermo.
-   2 secondi = tre figure (una è un lupo), 4 = due e i lupi sanno che qualcuno sbircia, 7 = il lupo, ma i lupi vedono tre figure e una è lei. Legge tutto all'alba */
-const SBIRCIA=[0,2,4,7],SBIRCIA_TXT=['<b>2 secondi:</b> tre figure, una è un lupo','<b>4 secondi:</b> due figure, ma i lupi sanno che qualcuno sbircia','<b>7 secondi:</b> il lupo, ma i lupi vedono tre figure e una sei tu'];
+   2 secondi = tre figure (una è un lupo), 4 = due e i lupi sanno che qualcuno sbircia, 7 = il lupo, ma i lupi scoprono lei. Legge tutto all'alba */
+const SBIRCIA=[0,2,4,7],SBIRCIA_TXT=['<b>2 secondi:</b> tre figure, una è un lupo','<b>4 secondi:</b> due figure, ma i lupi sanno che qualcuno li spia','<b>7 secondi:</b> il lupo, ma i lupi scoprono chi sei'];
 const sbircia=(liv,io,vivi,lupi,caso,pr)=>{const mesc=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=caso(i+1);[a[i],a[j]]=[a[j],a[i]]}return a},no=mesc(vivi.filter(i=>i!=io&&!lupi.includes(i))),l=pr?pr.lupo:mesc(lupi)[0],f=pr?pr.figs.filter(x=>x!=l):no;
- return{liv,lupo:l,figs:l==null?[]:mesc([l,...f.slice(0,3-liv)]),tra:liv==3?mesc([io,...no.slice(0,2)]):[]}};
+ return{liv,lupo:l,figs:l==null?[]:mesc([l,...f.slice(0,3-liv)]),tra:liv==3?[io]:[]}};
 const NOMI_E=l=>l.length<2?l.join(''):l.slice(0,-1).join(', ')+' e '+l[l.length-1];
 const SPIA=(s,nome)=>!s||s.liv<2?'':s.liv==2?'Attenti: qualcuno sta sbirciando dalla finestra.':'Qualcuno vi ha visti: è tra '+NOMI_E(s.tra.map(nome))+'.';
 /* 17.6 cronaca: perché la preda si salva e perché la partita finisce */
@@ -3331,7 +3334,7 @@ const saputo=n=>n?`<div class="pa nar sap">${n.i!=null?bs(n.i,'72px'):n.era==nul
 /* 17.4 i lupi si riconoscono subito: figura, nome e chi vuole ognuno */
 const BRANCO=(l,z)=>{const su=x=>{const k=z&&Object.keys(z.segni||{}).find(k=>z.segni[k].includes(x));return k==null?null:+k};return`<div class="branco"><h3>${V.r=='sorelle'?'Tua sorella':l.length>1?'Lupi con te':'Lupo con te'}</h3><div>${l.map(x=>{const k=su(x),g=V.gi[x];return`<span class="bl">${bs(x,'58px')}<b>${esc(g.n)}</b>${!z?(g.bot||!VOLTI[g.b]?'':`<small>${VOLTI[g.b]}</small>`):!g.v?'<small>morto</small>':k!=null?`<small class="v">vuole ${esc(V.gi[k].n)}</small>`:z.ok?'':'<small>sta pensando</small>'}</span>`}).join('')}</div></div>`};
 const MANCA=()=>V.manca?'. Manca '+V.manca.map(esc).join(', '):'';
-const scelta=(z,nota='')=>{const br=z.con?.length?BRANCO(z.con,z):'',lp=z.con&&!z.ok?`<p class="att ${z.uniti?'si':''}">${z.uniti?'Siete tutti d\'accordo: toccate «Fatto»':'Scegliete tutti la stessa figura'}</p>`:'';
+const scelta=(z,nota='')=>{const al=z.spia?`<div class="allerta ${z.chi!=null?'presa':''}" role="alert">${z.chi!=null?`${bs(z.chi,'46px')}<span><b>${esc(V.gi[z.chi].n)}</b><small>è la Bambina!</small></span>`:`<svg viewBox="0 0 48 30" aria-hidden="true"><path d="M2 15Q24-8 46 15Q24 38 2 15z" fill="#fff3d6" stroke="#17252b" stroke-width="3"/><circle cx="24" cy="15" r="8" fill="#17252b"/></svg><span><b>Vi spiano!</b></span>`}</div>`:'',bc=z.con?.length?BRANCO(z.con,z):'',br=bc||al?`<div class="lupi-su">${bc||'<i></i>'}${al}</div>`:'',lp=z.con&&!z.ok?`<p class="att ${z.uniti?'si':''}">${z.uniti?'Siete tutti d\'accordo: toccate «Fatto»':'Scegliete tutti la stessa figura'}</p>`:'';
  const pr=lp||(V.fase=='cacciatore'?'':`<p class="att">${V.pronti[0]} su ${V.pronti[1]} pronti${MANCA()}</p>`);
  if(z.legge){const n=z.notizia,l=n.era!=null;return draw(V.fase+V.notte+'legge'+z.tit+!!z.ok,testa(),`<div class="no row"><span style="color:#e0b264">${SV(z.ico,40)}</span><div class="g"><h2 style="font-size:30px">${z.ok?'Hai visto':z.tit}</h2><p>${z.ok?'Copri il telefono e aspetta l\'alba.':esc(z.testo)}</p>${nota}</div></div><div class="pa in" style="display:grid;gap:10px;justify-items:center;text-align:center">${n.i!=null?bs(n.i,'150px')+`<h3 style="font-size:26px">${esc(V.gi[n.i].n)}</h3>`:LU}<h2 style="font-size:34px${l?`;color:${n.era?'var(--red2)':'var(--teal)'}`:''}">${esc(n.t)}</h2></div>`,pr+(z.ok?'':btn('✅ Fatto','conf','r grande')))}
  if(z.dorme)return draw(V.fase+V.notte+'dorme'+z.tit+V.momento+(V.nottePasso?V.nottePasso[0]:'')+(z.chiamato||''),testa(),nar(LU,titolo(z.tit,z.testo))+(!V.vivo&&V.nottePasso?`<div class="no"><div class="notte-barra"><i style="width:${Math.round(100*V.nottePasso[0]/V.nottePasso[1])}%"></i></div></div>`:'')+(z.ruoliVivi?`<div class="no" style="text-align:center;display:grid;gap:4px"><p>Lupi: <b>${(z.lupi||[]).map(i=>esc(V.gi[i].n)).join(', ')||'nessuno'}</b></p>${z.chiamati?.length?`<p>Sveglio ora: <b>${z.chiamati.map(i=>esc(V.gi[i].n)).join(', ')}</b></p>`:''}<p class="mut">Non devi scegliere niente: la notte va avanti da sola.</p></div>`:'')+(V.sveglio&&V.vivo?`<div class="sveglio"><img src="${IMGSRC(`img/${fig(V.sveglio)}.webp`)}" alt=""><b>${V.sveglio=='lupo'?'Lupi':R[V.sveglio][0]}</b><small>${V.sveglio=='lupo'||V.sveglio=='sorelle'?V.sveglio=='sorelle'?'Sono sveglie':'Sono svegli':'Occhi aperti'}</small></div>`:'')+saputo(z.notizia)+nota); /* 14.3 zombi vede tutti i ruoli e chi e sveglio; fantasma solo avanzamento senza nomi */
@@ -3420,7 +3423,7 @@ window.__back=()=>{if(dlg.querySelector('[data-a=altrafig]')){A.altrafig();retur
 /* ================= telefono ospite ================= */
 if(LON){
  const dico=t=>filoTesto(t||'');let L=null,visto=false;const t0=Date.now();
- ciao=(n,x)=>L?.manda({a:'ciao',t:io.t,n:n||'',x:x?1:0,b:volto,w:182,e:VOLFISSO?1:0});manda=m=>L?.manda(m);filo={torna(){L?.torna()}};
+ ciao=(n,x)=>L?.manda({a:'ciao',t:io.t,n:n||'',x:x?1:0,b:volto,w:183,e:VOLFISSO?1:0});manda=m=>L?.manda(m);filo={torna(){L?.torna()}};
  fuori('Cerco la partita…');
  const guasto=t=>{dico('');draw('ko','<h2>Non riesco a entrare</h2>',`<div class="pa"><p>${t}</p></div>`,btn('Riprova','ricarica','r'))};const avvia=async()=>{try{L=await LONTANO.entra(LON,m=>riceve(m),su=>{if(su){clearTimeout(window.__giu);dico('');visto=true;ciao(V?io.n:'')}else{dico('Mi ricollego…');clearTimeout(window.__giu);window.__giu=setTimeout(()=>dico('Chi organizza non risponde. Aspettate: si riprende quando riapre l\'app.'),25000)}});L.torna()}catch{guasto('Questo telefono non riesce a collegarsi. Aggiorna il telefono e riprova.')}};/* 9.0: pagina ospiti singola su GitHub: lontano.js è già incorporato, non ricaricarlo (404) */if(typeof LONTANO!='undefined')avvia();else{const s=document.createElement('script');s.src='lontano.js';s.onerror=()=>guasto('La pagina non si è caricata bene. Controlla internet e riprova.');s.onload=avvia;document.head.append(s)}
  setInterval(()=>{if(visto||!L||Date.now()-t0<9000)return;dico(L.rete()?'Non trovo la partita. Chi ti ha invitato deve tenere l\'app aperta. Controlla anche il codice.':'Serve internet: accendi i dati o il Wi‑Fi.')},2000);
@@ -3432,7 +3435,7 @@ else if(!OSP){
   q.onmessage=e=>{ult=Date.now();if(q!==ws)return;try{riceve(JSON.parse(e.data))}catch(x){console.error(x)}};
   q.onclose=()=>{if(q!==ws)return;giro++;if(giro>1){filoTesto(giro>5?'Non trovo più la partita. Inquadra di nuovo il primo codice, quello del Wi-Fi. Se non basta, spegni i dati mobili.':'Mi ricollego…')}tm=setTimeout(apri,Math.min(4000,400*giro))}};
  manda=m=>{if(ws?.readyState==1)ws.send(JSON.stringify(m))};
- ciao=(n,x)=>manda({a:'ciao',t:io.t,n:n||'',x:x?1:0,b:volto,w:182,e:VOLFISSO?1:0});
+ ciao=(n,x)=>manda({a:'ciao',t:io.t,n:n||'',x:x?1:0,b:volto,w:183,e:VOLFISSO?1:0});
  filo={torna(){if(!ws||ws.readyState>1||Date.now()-ult>9000){try{ws.onclose=null;ws.close()}catch{}apri()}}};
  setInterval(()=>{if(!document.hidden&&ws?.readyState==1&&Date.now()-ult>15000)filo.torna()},3000);
  fuori('Entro nella partita…');apri();
@@ -3603,12 +3606,12 @@ const ospita=async()=>{
  /* apre la partita anche a chi è lontano */
  const accendi=async()=>{if(acceso)return;acceso=true;lonErr=false;const c=load('lupus-codice',null);codice=c&&Date.now()-c.q<864e5?c.c:'';if(!window.__lon)try{await new Promise((ok,no)=>{const x=document.createElement('script');x.src='lontano.js';x.onload=()=>{window.__lon=1;ok()};x.onerror=no;document.head.append(x)})}catch{acceso=false;lonErr=true;return ridis()}codice=codice||LONTANO.nuovo();store('lupus-codice',{q:Date.now(),c:codice});
   try{lon=await LONTANO.ospita(codice,(...a)=>window.__rete.evento(...a),()=>ridis())}catch{acceso=false;lonErr=true}ridis()};
- const LINKWEB='https://lupusborgo.pages.dev/ospite?v=182';
+ const LINKWEB='https://lupusborgo.pages.dev/ospite?v=183';
  const linkOspite=()=>LINKWEB+'&c='+codice;
  const invitoTesto=()=>`Vieni a giocare a Lupus al Borgo!\n\nTocca il link e poi «Entra al borgo»: si apre nel browser, senza scaricare nessuna app (Android e iPhone).\n${linkOspite()}\n\nOppure apri ${LINKWEB} e scrivi il codice: ${LONTANO.bello(codice)}`;
  const riqLon=()=>codice?`<h3>Invita gli altri</h3><p><b>Più semplice:</b> tocca «Condividi invito». Oppure fai <b>inquadrare il QR</b> con la fotocamera: si apre il gioco nel <b>browser</b>, senza scaricare l'app.</p>${qr(linkOspite())}<p class="cod">${LONTANO.bello(codice)}</p><p>Codice da dettare a chi scrive l'indirizzo a mano.</p><p>${lonErr?'<b>Collegamento non riuscito.</b> Controlla internet di questo telefono.':lon?.vivo?'Entrano coi dati mobili, anche seduti qui vicino. Serve solo internet.':'<b>Mi collego a internet…</b>'}${lonErr?btn('Riprova a collegarmi','lontano','r'):''}</p>`:'<h3>Un momento…</h3>';
  const modo=SOLO?'s':LONT?'l':'r';
- M=Motore({R,KEYS,MEST,auto,altro,stima,lista,annuncioMazzo,chiamateNotte,sum,VOLTI,FIGURE,pesca,FRASI,finale,elenco,AZZ,scenaDi,CHIAVE,DIVENTA,GRUGNITI,CAUSA,varia,sere,bilancia,racconto,giudizio,vociRacconto},{nuovi:()=>[...tel].every(([c,t])=>typeof c!='string'||vers.get(t)>=182),ora:()=>Date.now(),caso:n=>{const m=Math.floor(4294967296/n)*n;let x;do x=crypto.getRandomValues(new Uint32Array(1))[0];while(x>=m);return x%n},
+ M=Motore({R,KEYS,MEST,auto,altro,stima,lista,annuncioMazzo,chiamateNotte,sum,VOLTI,FIGURE,pesca,FRASI,finale,elenco,AZZ,scenaDi,CHIAVE,DIVENTA,GRUGNITI,CAUSA,varia,sere,bilancia,racconto,giudizio,vociRacconto},{nuovi:()=>[...tel].every(([c,t])=>typeof c!='string'||vers.get(t)>=183),ora:()=>Date.now(),caso:n=>{const m=Math.floor(4294967296/n)*n;let x;do x=crypto.getRandomValues(new Uint32Array(1))[0];while(x>=m);return x%n},
   invia(id,v){v.db=[...deb].map(peerDi);if(v.capo){mostra(v);musica();return}const c=conn(id);if(typeof c=='string'){DAINV.set(id,v);invT||=setTimeout(invVia,60)}else if(c!=null)spedisci(c,{v})},voce,dura:l=>opz().voce?dura(l)/(opz().rate||1):0,parla:()=>parlando,taglia(){coda=[];for(const c of tel.keys())if(typeof c=='string')spedisci(c,{s:['_taglia']})},basta(){},distanza:()=>LONT&&!VICINI,solo:()=>SOLO,lontani:()=>SOLO||LONT||[...tel.keys()].some(c=>typeof c=='string'),salva(t){store('lupus-tavolo',{q:Date.now(),t,m:modo,l:acceso})}});
  manda=m=>{if(m.a=='capo'&&m.k=='no'){const c=conn(m.c);if(c!=null)spedisci(c,{err:'Chi organizza ha detto di no.',corso:[]})}M.fai(io.t,m);if(m.a=='capo'&&['pausa','riprendi','opz'].includes(m.k)){m.k=='pausa'?ferma():m.k=='riprendi'?ripiglia():opz().voce||zitto();musica()}};
  ciao=(n,x)=>{const r=M.entra(io.t,n,true,x,volto);if(r.err||r.nome)return riceve(r);if(M.T.gi.length<2&&(SOLO||NBOT)){capo('bot',{d:1,n:1+(NBOT||7)})}};filo={torna(){lon?.torna()}};

@@ -3423,7 +3423,7 @@ window.__back=()=>{if(dlg.querySelector('[data-a=altrafig]')){A.altrafig();retur
 /* ================= telefono ospite ================= */
 if(LON){
  const dico=t=>filoTesto(t||'');let L=null,visto=false;const t0=Date.now();
- ciao=(n,x)=>L?.manda({a:'ciao',t:io.t,n:n||'',x:x?1:0,b:volto,w:183,e:VOLFISSO?1:0});manda=m=>L?.manda(m);filo={torna(){L?.torna()}};
+ ciao=(n,x)=>L?.manda({a:'ciao',t:io.t,n:n||'',x:x?1:0,b:volto,w:184,e:VOLFISSO?1:0});manda=m=>L?.manda(m);filo={torna(){L?.torna()}};
  fuori('Cerco la partita…');
  const guasto=t=>{dico('');draw('ko','<h2>Non riesco a entrare</h2>',`<div class="pa"><p>${t}</p></div>`,btn('Riprova','ricarica','r'))};const avvia=async()=>{try{L=await LONTANO.entra(LON,m=>riceve(m),su=>{if(su){clearTimeout(window.__giu);dico('');visto=true;ciao(V?io.n:'')}else{dico('Mi ricollego…');clearTimeout(window.__giu);window.__giu=setTimeout(()=>dico('Chi organizza non risponde. Aspettate: si riprende quando riapre l\'app.'),25000)}});L.torna()}catch{guasto('Questo telefono non riesce a collegarsi. Aggiorna il telefono e riprova.')}};/* 9.0: pagina ospiti singola su GitHub: lontano.js è già incorporato, non ricaricarlo (404) */if(typeof LONTANO!='undefined')avvia();else{const s=document.createElement('script');s.src='lontano.js';s.onerror=()=>guasto('La pagina non si è caricata bene. Controlla internet e riprova.');s.onload=avvia;document.head.append(s)}
  setInterval(()=>{if(visto||!L||Date.now()-t0<9000)return;dico(L.rete()?'Non trovo la partita. Chi ti ha invitato deve tenere l\'app aperta. Controlla anche il codice.':'Serve internet: accendi i dati o il Wi‑Fi.')},2000);
@@ -3435,7 +3435,7 @@ else if(!OSP){
   q.onmessage=e=>{ult=Date.now();if(q!==ws)return;try{riceve(JSON.parse(e.data))}catch(x){console.error(x)}};
   q.onclose=()=>{if(q!==ws)return;giro++;if(giro>1){filoTesto(giro>5?'Non trovo più la partita. Inquadra di nuovo il primo codice, quello del Wi-Fi. Se non basta, spegni i dati mobili.':'Mi ricollego…')}tm=setTimeout(apri,Math.min(4000,400*giro))}};
  manda=m=>{if(ws?.readyState==1)ws.send(JSON.stringify(m))};
- ciao=(n,x)=>manda({a:'ciao',t:io.t,n:n||'',x:x?1:0,b:volto,w:183,e:VOLFISSO?1:0});
+ ciao=(n,x)=>manda({a:'ciao',t:io.t,n:n||'',x:x?1:0,b:volto,w:184,e:VOLFISSO?1:0});
  filo={torna(){if(!ws||ws.readyState>1||Date.now()-ult>9000){try{ws.onclose=null;ws.close()}catch{}apri()}}};
  setInterval(()=>{if(!document.hidden&&ws?.readyState==1&&Date.now()-ult>15000)filo.torna()},3000);
  fuori('Entro nella partita…');apri();
@@ -3449,7 +3449,10 @@ else{
 const au=new Audio();au.volume=1;const mu={};let coda=[],parlando=false,sospeso=false,ora_=null,conta=0,tent=0,ultT=-1,totVoce=0;
 /* una voce alla volta, sempre fino in fondo: quelle nuove si mettono in fila.
    Se play() fallisce si RIPROVA la stessa frase, mai saltare un personaggio. */
-let ricariche=0;const suona=(ricarica)=>{const x=ora_;if(!x)return;au.volume=x=='fx_rogo'?1:/^(fx_|am_)/.test(x)?.45:1;au.defaultPlaybackRate=au.playbackRate=opz().rate||1;musica();audioURL(x).then(u=>{if(ora_!==x||sospeso)return;const dove=ricarica?au.currentTime||0:0;if(ricarica||au.src!==u){au.src=u;au.load();if(dove>.2)au.addEventListener('loadedmetadata',()=>{try{au.currentTime=Math.min(dove,(au.duration||dove+.1)-.05)}catch{}},{once:true})}return au.play()}).catch(e=>{if(sospeso||ora_!==x)return;if(WEBG&&e?.name=='NotAllowedError'){au.pronta=0;filoTesto('🔊 Tocca lo schermo per sentire la voce');return}if(++tent<=10)setTimeout(()=>ora_===x&&!sospeso&&suona(tent>3),500);else setTimeout(()=>ora_===x&&prossima(),500)})}; /* 14.3 voce bloccata a inizio o a meta (video sec 11-13): riparti/ricarica stessa frase, stessa posizione */
+/* 18.4 quando parla una persona il narratore si abbassa subito e torna su piano, dopo un secondo di silenzio */
+let sottoVoce=1,parlaFino=0;const volVoce=()=>(ora_=='fx_rogo'||!/^(fx_|am_)/.test(ora_||'')?1:.45)*sottoVoce;
+setInterval(()=>{const ora=Date.now();for(const k in MIC.parlano)if(k!='io'){parlaFino=ora+1000;break}const m=ora<parlaFino?.22:1;if(sottoVoce==m)return;sottoVoce=Math.abs(m-sottoVoce)<.03?m:sottoVoce+(m-sottoVoce)*(m<sottoVoce?.6:.15);au.volume=volVoce()},60);
+let ricariche=0;const suona=(ricarica)=>{const x=ora_;if(!x)return;au.volume=volVoce();au.defaultPlaybackRate=au.playbackRate=opz().rate||1;musica();audioURL(x).then(u=>{if(ora_!==x||sospeso)return;const dove=ricarica?au.currentTime||0:0;if(ricarica||au.src!==u){au.src=u;au.load();if(dove>.2)au.addEventListener('loadedmetadata',()=>{try{au.currentTime=Math.min(dove,(au.duration||dove+.1)-.05)}catch{}},{once:true})}return au.play()}).catch(e=>{if(sospeso||ora_!==x)return;if(WEBG&&e?.name=='NotAllowedError'){au.pronta=0;filoTesto('🔊 Tocca lo schermo per sentire la voce');return}if(++tent<=10)setTimeout(()=>ora_===x&&!sospeso&&suona(tent>3),500);else setTimeout(()=>ora_===x&&prossima(),500)})}; /* 14.3 voce bloccata a inizio o a meta (video sec 11-13): riparti/ricarica stessa frase, stessa posizione */
 const prossima=()=>{const x=ora_=coda.shift();conta=0;tent=0;ricariche=0;ultT=-1;totVoce=0;fermoDa=0;if(!x){parlando=false;return musica()}parlando=true;au.removeAttribute('src');suona()};
 au.onended=()=>{const x=ora_;if(x)setTimeout(()=>ora_===x&&prossima(),/^[fx]_\d|^x_/.test(coda[0]||'')?0:coda[0]=='p_anche'?60:220)};
 au.onerror=()=>{const x=ora_;if(x&&!sospeso&&++tent<=10)setTimeout(()=>{if(ora_===x){au.removeAttribute('src');suona()}},500)};
@@ -3532,9 +3535,9 @@ const micPC=peer=>{if(MIC.pcs[peer])return MIC.pcs[peer];
 const micStacca=peer=>{const pc=MIC.pcs[peer];delete MIC.pcs[peer];delete MIC.offerte[peer];delete MIC.ice[peer];delete MIC.parlano[peer];delete MIC.foglie?.[peer];delete MIC.dst?.[peer];if(MIC.usc?.[peer]){try{MIC.usc[peer].disconnect()}catch{}delete MIC.usc[peer]}if(pc)try{pc.onconnectionstatechange=null;pc.close()}catch{}if(MIC.rx[peer]){clearInterval(MIC.rx[peer].timer);try{MIC.rx[peer].src.disconnect()}catch{}delete MIC.rx[peer]}if(MIC.aud[peer]){MIC.aud[peer].srcObject=null;delete MIC.aud[peer]}};
 const micRicevi=(peer,stream)=>{const ctx=MIC.ctx;let a=MIC.aud[peer];if(!a){a=MIC.aud[peer]=new Audio();a.autoplay=true;a.playsInline=true}a.srcObject=stream;a.muted=!micDistanza()||!MIC.on;
  if(MIC.rx[peer]){clearInterval(MIC.rx[peer].timer);try{MIC.rx[peer].src.disconnect()}catch{}delete MIC.rx[peer]}
- const suona=()=>a.play().then(()=>MIC.zitto=false).catch(()=>{MIC.zitto=true;addEventListener('pointerdown',()=>a.play().then(()=>{MIC.zitto=false;micApplica()}).catch(()=>{}),{once:true})});suona();if(!ctx)return;
+ const suona=()=>a.play().then(()=>MIC.zitto=false).catch(()=>{MIC.zitto=true;addEventListener('pointerdown',()=>a.play().then(()=>{MIC.zitto=false;micApplica()}).catch(()=>{}),{once:true})});suona();if(!ctx)return;let pac=0;
  const src=ctx.createMediaStreamSource(stream),an=ctx.createAnalyser();an.fftSize=512;src.connect(an);const buf=new Float32Array(an.fftSize);let fino=0;
- const timer=setInterval(()=>{an.getFloatTimeDomainData(buf);let q=0;for(const x of buf)q+=x*x;const ora=performance.now();if(Math.sqrt(q/buf.length)>.008)fino=ora+450;micParla(peer,ora<fino&&micDistanza()&&MIC.on)},90);
+ const timer=setInterval(()=>{an.getFloatTimeDomainData(buf);let q=0;for(const x of buf)q+=x*x;const ora=performance.now();if(Math.sqrt(q/buf.length)>.008)fino=ora+450;if(ctx.state!='running')try{const s=MIC.pcs[peer]?.getReceivers()[0]?.getSynchronizationSources()[0];if(s&&s.rtpTimestamp!=pac){pac=s.rtpTimestamp;if(s.audioLevel>.02)fino=ora+450}}catch{}micParla(peer,ora<fino&&micDistanza()&&MIC.on)},90);
  MIC.rx[peer]={src,timer};micPonti()};
 /* 17.4 ponte: se due telefoni non riescono a collegarsi tra loro (succede coi dati mobili), un terzo che li sente entrambi passa la voce dell'uno all'altro */
 const micPok=p=>Date.now()-(MIC.pok?.[p]||0)<9000;
@@ -3571,13 +3574,16 @@ const micPrendi=()=>navigator.mediaDevices.getUserMedia({audio:{echoCancellation
 const micAttacca=st=>{micLascia();const src=MIC.ctx?.createMediaStreamSource(st);src?.connect(MIC.ing);MIC.raw={st,src};st.getAudioTracks()[0].onended=()=>{if(MIC.raw?.st==st){micLascia();micIngresso()}}};
 const micServe=()=>MIC.on&&MIC.ok&&micPuoiParlare();
 const micIngresso=async()=>{micUscite();if(!MIC.on||!MIC.ctx)return;if(MIC.ctx.state!='running')MIC.ctx.resume().catch(()=>{});if(!micServe())return micLascia();if(MIC.raw||MIC.prendo||parlando&&MIC.mano!=micChiave()&&V.fase!='sala'||Date.now()<(MIC.riprova||0))return;MIC.prendo=true;try{const st=await micPrendi();if(micServe()&&MIC.ctx)micAttacca(st);else st.getTracks().forEach(t=>t.stop())}catch(e){MIC.riprova=Date.now()+4000;if(e?.name=='NotAllowedError'){MIC.ok=false;store('lupus-mic-ok',0)}}MIC.prendo=false;micApplica()};
+const FORTE=2.8;
 const micSoloVoce=()=>{try{const ctx=MIC.ctx=new (window.AudioContext||window.webkitAudioContext)();MIC.dst={};MIC.ponti={};
- const hp=MIC.ing=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=110;const su=ctx.createGain();su.gain.value=2;const freno=ctx.createDynamicsCompressor();freno.threshold.value=-18;freno.ratio.value=8;
- const an=ctx.createAnalyser();an.fftSize=1024;const gate=MIC.gate=ctx.createGain();gate.gain.value=0;hp.connect(an);hp.connect(su);su.connect(freno);freno.connect(gate);
+ const hp=MIC.ing=ctx.createBiquadFilter();hp.type='highpass';hp.frequency.value=110;const su=ctx.createGain();su.gain.value=2;const freno=ctx.createDynamicsCompressor();freno.threshold.value=-20;freno.ratio.value=8;freno.attack.value=.004;freno.release.value=.18;
+ /* 18.4 la voce parte sempre forte, anche da un microfono debole: si misura mentre si parla e si porta a un livello fisso, sopra il narratore; il tetto evita che gracchi. Si fa in partenza perche' l'iPhone non sa alzare quello che riceve */
+ const forte=ctx.createGain();forte.gain.value=FORTE;const tetto=ctx.createWaveShaper(),cu=new Float32Array(2049);for(let i=0;i<2049;i++){const x=i/1024-1,y=Math.abs(x)*1.0;cu[i]=Math.sign(x)*(y<.6?y:.6+.3*Math.tanh((y-.6)/.3))}tetto.curve=cu;let liv=.02;
+ const an=ctx.createAnalyser();an.fftSize=1024;const gate=MIC.gate=ctx.createGain();gate.gain.value=0;hp.connect(an);hp.connect(su);su.connect(freno);freno.connect(forte);forte.connect(tetto);tetto.connect(gate);
  const buf=new Float32Array(an.fftSize);let fino=0,fondo=.002;
  MIC.timer=setInterval(()=>{if(!MIC.raw){gate.gain.setTargetAtTime(0,ctx.currentTime,.03);return micParla('io',false)}an.getFloatTimeDomainData(buf);let q=0;for(const x of buf)q+=x*x;const rms=Math.sqrt(q/buf.length),ora=performance.now();
-  let soglia=Math.min(.014,Math.max(.004,fondo*2.5));if(parlando)soglia*=2;
-  if(rms>soglia)fino=ora+700;else fondo+=(rms-fondo)*(rms<fondo?.2:.01);
+  let soglia=Math.min(.014,Math.max(.004,fondo*2.5));if(parlando)soglia*=2;if(Object.keys(MIC.parlano).some(k=>k!='io'))soglia*=1.5;
+  if(rms>soglia){fino=ora+700;liv+=(rms-liv)*(rms>liv?.12:.015);su.gain.setTargetAtTime(Math.max(1,Math.min(9,.12/liv)),ctx.currentTime,.15)}else fondo+=(rms-fondo)*(rms<fondo?.2:.01);
   const apri=ora<fino&&micPuoiParlare()&&MIC.on;gate.gain.setTargetAtTime(apri?1:0,ctx.currentTime,apri?.008:.12);micParla('io',apri)},40)}catch{MIC.ctx=null;MIC.gate=null}};
 /* entra in ascolto da solo, senza chiedere niente */
 const micEntra=()=>{if(MIC.on||!micDistanza()||!micAltri().length)return;MIC.on=true;MIC.da=Date.now();MIC.ok=!!load('lupus-mic-ok',0);micSoloVoce();for(const q of micAltri())if(q.p)micSegnale(q.p,{nuovo:1});micCollega()};
@@ -3606,12 +3612,12 @@ const ospita=async()=>{
  /* apre la partita anche a chi è lontano */
  const accendi=async()=>{if(acceso)return;acceso=true;lonErr=false;const c=load('lupus-codice',null);codice=c&&Date.now()-c.q<864e5?c.c:'';if(!window.__lon)try{await new Promise((ok,no)=>{const x=document.createElement('script');x.src='lontano.js';x.onload=()=>{window.__lon=1;ok()};x.onerror=no;document.head.append(x)})}catch{acceso=false;lonErr=true;return ridis()}codice=codice||LONTANO.nuovo();store('lupus-codice',{q:Date.now(),c:codice});
   try{lon=await LONTANO.ospita(codice,(...a)=>window.__rete.evento(...a),()=>ridis())}catch{acceso=false;lonErr=true}ridis()};
- const LINKWEB='https://lupusborgo.pages.dev/ospite?v=183';
+ const LINKWEB='https://lupusborgo.pages.dev/ospite?v=184';
  const linkOspite=()=>LINKWEB+'&c='+codice;
  const invitoTesto=()=>`Vieni a giocare a Lupus al Borgo!\n\nTocca il link e poi «Entra al borgo»: si apre nel browser, senza scaricare nessuna app (Android e iPhone).\n${linkOspite()}\n\nOppure apri ${LINKWEB} e scrivi il codice: ${LONTANO.bello(codice)}`;
  const riqLon=()=>codice?`<h3>Invita gli altri</h3><p><b>Più semplice:</b> tocca «Condividi invito». Oppure fai <b>inquadrare il QR</b> con la fotocamera: si apre il gioco nel <b>browser</b>, senza scaricare l'app.</p>${qr(linkOspite())}<p class="cod">${LONTANO.bello(codice)}</p><p>Codice da dettare a chi scrive l'indirizzo a mano.</p><p>${lonErr?'<b>Collegamento non riuscito.</b> Controlla internet di questo telefono.':lon?.vivo?'Entrano coi dati mobili, anche seduti qui vicino. Serve solo internet.':'<b>Mi collego a internet…</b>'}${lonErr?btn('Riprova a collegarmi','lontano','r'):''}</p>`:'<h3>Un momento…</h3>';
  const modo=SOLO?'s':LONT?'l':'r';
- M=Motore({R,KEYS,MEST,auto,altro,stima,lista,annuncioMazzo,chiamateNotte,sum,VOLTI,FIGURE,pesca,FRASI,finale,elenco,AZZ,scenaDi,CHIAVE,DIVENTA,GRUGNITI,CAUSA,varia,sere,bilancia,racconto,giudizio,vociRacconto},{nuovi:()=>[...tel].every(([c,t])=>typeof c!='string'||vers.get(t)>=183),ora:()=>Date.now(),caso:n=>{const m=Math.floor(4294967296/n)*n;let x;do x=crypto.getRandomValues(new Uint32Array(1))[0];while(x>=m);return x%n},
+ M=Motore({R,KEYS,MEST,auto,altro,stima,lista,annuncioMazzo,chiamateNotte,sum,VOLTI,FIGURE,pesca,FRASI,finale,elenco,AZZ,scenaDi,CHIAVE,DIVENTA,GRUGNITI,CAUSA,varia,sere,bilancia,racconto,giudizio,vociRacconto},{nuovi:()=>[...tel].every(([c,t])=>typeof c!='string'||vers.get(t)>=184),ora:()=>Date.now(),caso:n=>{const m=Math.floor(4294967296/n)*n;let x;do x=crypto.getRandomValues(new Uint32Array(1))[0];while(x>=m);return x%n},
   invia(id,v){v.db=[...deb].map(peerDi);if(v.capo){mostra(v);musica();return}const c=conn(id);if(typeof c=='string'){DAINV.set(id,v);invT||=setTimeout(invVia,60)}else if(c!=null)spedisci(c,{v})},voce,dura:l=>opz().voce?dura(l)/(opz().rate||1):0,parla:()=>parlando,taglia(){coda=[];for(const c of tel.keys())if(typeof c=='string')spedisci(c,{s:['_taglia']})},basta(){},distanza:()=>LONT&&!VICINI,solo:()=>SOLO,lontani:()=>SOLO||LONT||[...tel.keys()].some(c=>typeof c=='string'),salva(t){store('lupus-tavolo',{q:Date.now(),t,m:modo,l:acceso})}});
  manda=m=>{if(m.a=='capo'&&m.k=='no'){const c=conn(m.c);if(c!=null)spedisci(c,{err:'Chi organizza ha detto di no.',corso:[]})}M.fai(io.t,m);if(m.a=='capo'&&['pausa','riprendi','opz'].includes(m.k)){m.k=='pausa'?ferma():m.k=='riprendi'?ripiglia():opz().voce||zitto();musica()}};
  ciao=(n,x)=>{const r=M.entra(io.t,n,true,x,volto);if(r.err||r.nome)return riceve(r);if(M.T.gi.length<2&&(SOLO||NBOT)){capo('bot',{d:1,n:1+(NBOT||7)})}};filo={torna(){lon?.torna()}};
